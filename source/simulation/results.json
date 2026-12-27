@@ -1,0 +1,392 @@
+{
+  "seed": 2026,
+  "capture": [
+    {
+      "kmh": 5,
+      "cap": 0.74625,
+      "buffer": 1.0,
+      "images": 1.38325
+    },
+    {
+      "kmh": 10,
+      "cap": 0.9962,
+      "buffer": 1.0,
+      "images": 2.0
+    },
+    {
+      "kmh": 15,
+      "cap": 0.99995,
+      "buffer": 1.0,
+      "images": 2.0
+    },
+    {
+      "kmh": 20,
+      "cap": 1.0,
+      "buffer": 1.0,
+      "images": 2.0
+    },
+    {
+      "kmh": 25,
+      "cap": 1.0,
+      "buffer": 1.0,
+      "images": 2.0
+    },
+    {
+      "kmh": 30,
+      "cap": 1.0,
+      "buffer": 1.0,
+      "images": 2.0
+    },
+    {
+      "kmh": 35,
+      "cap": 0.99995,
+      "buffer": 1.0,
+      "images": 2.0
+    },
+    {
+      "kmh": 40,
+      "cap": 0.89525,
+      "buffer": 0.89525,
+      "images": 2.0
+    },
+    {
+      "kmh": 50,
+      "cap": 0.7172,
+      "buffer": 0.7172,
+      "images": 2.0
+    },
+    {
+      "kmh": 60,
+      "cap": 0.6007,
+      "buffer": 0.6007,
+      "images": 1.9017
+    }
+  ],
+  "cluster": [
+    {
+      "cep": 2.5,
+      "spacing": 15,
+      "exact": 0.354625,
+      "center_err": 1.109567017959269
+    },
+    {
+      "cep": 2.5,
+      "spacing": 20,
+      "exact": 0.99025,
+      "center_err": 1.1813257250114528
+    },
+    {
+      "cep": 2.5,
+      "spacing": 30,
+      "exact": 1.0,
+      "center_err": 1.191073212851421
+    },
+    {
+      "cep": 2.5,
+      "spacing": 50,
+      "exact": 1.0,
+      "center_err": 1.182062275974211
+    },
+    {
+      "cep": 5.0,
+      "spacing": 15,
+      "exact": 0.031,
+      "center_err": 2.4218076284906354
+    },
+    {
+      "cep": 5.0,
+      "spacing": 20,
+      "exact": 0.36025,
+      "center_err": 2.266497056067342
+    },
+    {
+      "cep": 5.0,
+      "spacing": 30,
+      "exact": 0.847375,
+      "center_err": 2.349403555548534
+    },
+    {
+      "cep": 5.0,
+      "spacing": 50,
+      "exact": 0.855375,
+      "center_err": 2.3547004200931947
+    }
+  ],
+  "geofence": [
+    {
+      "kmh": 20,
+      "beat": 1,
+      "median": 16.894052751385516,
+      "p5": 16.02567938528056,
+      "ge10": 1.0,
+      "missed": 0.0,
+      "false_away": 0.0
+    },
+    {
+      "kmh": 20,
+      "beat": 5,
+      "median": 14.913625889781112,
+      "p5": 12.490669606710766,
+      "ge10": 1.0,
+      "missed": 0.0,
+      "false_away": 0.0
+    },
+    {
+      "kmh": 20,
+      "beat": 10,
+      "median": 12.55700946940507,
+      "p5": 7.87417298155202,
+      "ge10": 0.7404,
+      "missed": 0.0,
+      "false_away": 0.0
+    },
+    {
+      "kmh": 36,
+      "beat": 1,
+      "median": 10.907996347854947,
+      "p5": 10.208238366548027,
+      "ge10": 0.9866,
+      "missed": 0.0,
+      "false_away": 0.0
+    },
+    {
+      "kmh": 36,
+      "beat": 5,
+      "median": 8.89858626457572,
+      "p5": 6.588018339334454,
+      "ge10": 0.2742,
+      "missed": 0.0,
+      "false_away": 0.0
+    },
+    {
+      "kmh": 36,
+      "beat": 10,
+      "median": 6.351097223005558,
+      "p5": 1.8519071726692324,
+      "ge10": 0.1428,
+      "missed": 0.0,
+      "false_away": 0.0
+    },
+    {
+      "kmh": 50,
+      "beat": 1,
+      "median": 10.889679153871143,
+      "p5": 10.236915320522957,
+      "ge10": 0.9926,
+      "missed": 0.0,
+      "false_away": 0.0
+    },
+    {
+      "kmh": 50,
+      "beat": 5,
+      "median": 8.939301069464534,
+      "p5": 6.620919884961109,
+      "ge10": 0.29,
+      "missed": 0.0,
+      "false_away": 0.0
+    },
+    {
+      "kmh": 50,
+      "beat": 10,
+      "median": 6.361735756420686,
+      "p5": 1.8859090905242557,
+      "ge10": 0.1406,
+      "missed": 0.0,
+      "false_away": 0.0
+    }
+  ],
+  "capture_10fps": [
+    {
+      "kmh": 5,
+      "cap": 0.76695,
+      "buffer": 1.0,
+      "images": 2.7451
+    },
+    {
+      "kmh": 10,
+      "cap": 0.99845,
+      "buffer": 1.0,
+      "images": 4.0
+    },
+    {
+      "kmh": 15,
+      "cap": 0.99995,
+      "buffer": 1.0,
+      "images": 4.0
+    },
+    {
+      "kmh": 20,
+      "cap": 1.0,
+      "buffer": 1.0,
+      "images": 4.0
+    },
+    {
+      "kmh": 25,
+      "cap": 1.0,
+      "buffer": 1.0,
+      "images": 4.0
+    },
+    {
+      "kmh": 30,
+      "cap": 1.0,
+      "buffer": 1.0,
+      "images": 4.0
+    },
+    {
+      "kmh": 35,
+      "cap": 1.0,
+      "buffer": 1.0,
+      "images": 4.0
+    },
+    {
+      "kmh": 40,
+      "cap": 1.0,
+      "buffer": 1.0,
+      "images": 4.0
+    },
+    {
+      "kmh": 50,
+      "cap": 1.0,
+      "buffer": 1.0,
+      "images": 4.0
+    },
+    {
+      "kmh": 60,
+      "cap": 1.0,
+      "buffer": 1.0,
+      "images": 3.79705
+    }
+  ],
+  "capture_car": [
+    {
+      "kmh": 10,
+      "cap": 0.52365,
+      "buffer": 1.0,
+      "images": 0.8057
+    },
+    {
+      "kmh": 15,
+      "cap": 0.9996,
+      "buffer": 1.0,
+      "images": 1.99955
+    },
+    {
+      "kmh": 20,
+      "cap": 1.0,
+      "buffer": 1.0,
+      "images": 2.0
+    },
+    {
+      "kmh": 30,
+      "cap": 1.0,
+      "buffer": 1.0,
+      "images": 2.0
+    },
+    {
+      "kmh": 40,
+      "cap": 1.0,
+      "buffer": 1.0,
+      "images": 2.0
+    },
+    {
+      "kmh": 50,
+      "cap": 1.0,
+      "buffer": 1.0,
+      "images": 2.0
+    },
+    {
+      "kmh": 60,
+      "cap": 0.99995,
+      "buffer": 1.0,
+      "images": 2.0
+    },
+    {
+      "kmh": 70,
+      "cap": 1.0,
+      "buffer": 1.0,
+      "images": 2.0
+    },
+    {
+      "kmh": 80,
+      "cap": 0.8984,
+      "buffer": 0.8984,
+      "images": 2.0
+    }
+  ],
+  "capture_car_10fps": [
+    {
+      "kmh": 10,
+      "cap": 0.58995,
+      "buffer": 1.0,
+      "images": 1.61385
+    },
+    {
+      "kmh": 15,
+      "cap": 0.9999,
+      "buffer": 1.0,
+      "images": 3.9993
+    },
+    {
+      "kmh": 20,
+      "cap": 1.0,
+      "buffer": 1.0,
+      "images": 4.0
+    },
+    {
+      "kmh": 30,
+      "cap": 1.0,
+      "buffer": 1.0,
+      "images": 4.0
+    },
+    {
+      "kmh": 40,
+      "cap": 1.0,
+      "buffer": 1.0,
+      "images": 4.0
+    },
+    {
+      "kmh": 50,
+      "cap": 1.0,
+      "buffer": 1.0,
+      "images": 4.0
+    },
+    {
+      "kmh": 60,
+      "cap": 1.0,
+      "buffer": 1.0,
+      "images": 4.0
+    },
+    {
+      "kmh": 70,
+      "cap": 1.0,
+      "buffer": 1.0,
+      "images": 4.0
+    },
+    {
+      "kmh": 80,
+      "cap": 1.0,
+      "buffer": 1.0,
+      "images": 4.0
+    }
+  ],
+  "geofence_car": [
+    {
+      "kmh": 60,
+      "beat": 1,
+      "median": 10.882407093197552,
+      "p5": 10.25588815840011,
+      "ge10": 0.9952,
+      "missed": 0.0,
+      "false_away": 0.0
+    },
+    {
+      "kmh": 80,
+      "beat": 1,
+      "median": 10.897577600522286,
+      "p5": 10.2626762934747,
+      "ge10": 0.9978,
+      "missed": 0.0,
+      "false_away": 0.0
+    }
+  ]
+}

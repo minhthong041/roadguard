@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoadGuard</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>RoadGuard</h1>
+  <svg class="trace" viewBox="0 0 220 32" aria-hidden="true"><path d="M0 16H70l6-2 6 4 6-14 8 25 8-17 6 6 6-2H220"/></svg>
+  <p id="link" role="status">Đang kết nối…</p>
+</header>
+<main>
+  <div id="map" aria-label="Bản đồ điểm nguy hiểm"></div>
+  <aside aria-label="Chi tiết">
+    <section id="detail" hidden></section>
+    <section id="overview">
+      <h2>Điểm nguy hiểm</h2>
+      <ul id="hazards" class="list"></ul>
+      <h2>Xe</h2>
+      <ul id="cars" class="list"></ul>
+      <h2>Cảnh báo vừa gửi</h2>
+      <ul id="alerts" class="list"></ul>
+    </section>
+  </aside>
+</main>
+<footer>
+  <p><b id="s-online">–</b> xe đang online</p>
+  <p><b id="s-hazards">–</b> điểm đang cảnh báo</p>
+  <p><b id="s-events">–</b> sự kiện trong 24 giờ</p>
+  <p><b id="s-alerts">–</b> cảnh báo trong 24 giờ</p>
+  <p><b id="s-ms">–</b> xử lý một cảnh báo (trung vị)</p>
+  <p id="s-ai"></p>
+</footer>
+<script src="/static/vendor/leaflet/leaflet.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+-r requirements.txt
+# Chỉ cần khi chạy trên laptop: broker MQTT, ảnh giả lập của xe ảo, kiểm thử
+amqtt==0.12.2
+pillow
+pytest==9.2.0

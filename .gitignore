@@ -1,0 +1,36 @@
+# Mật khẩu và khóa: chỉ đưa file mẫu lên Git
+.env
+.env.*
+!.env.example
+secrets.h
+secrets.json
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+
+# PlatformIO
+.pio/
+
+# Dữ liệu và mô hình
+source/server/data/
+source/ai/data/raw/*
+source/ai/data/processed/*
+!source/ai/data/**/.gitkeep
+*.pt
+runs/
+
+# Skill của Claude Code: cài lại theo skills-lock.json
+.agents/
+.claude/skills/
+.claude/settings.local.json
+
+# File tạm của Office và hệ điều hành
+~$*
+.DS_Store
+Thumbs.db
+
+# Báo cáo và slide: chỉ giữ trên máy, không đưa lên GitHub
+docs/report/
+docs/*.pptx
