@@ -12,6 +12,7 @@ import math
 import os
 import random
 import statistics
+import sys
 import threading
 import time
 import uuid
@@ -222,6 +223,8 @@ def load(args) -> None:
 
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):     # Windows dùng cp1252 khi output vào file, không in được tiếng Việt
+        stream.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(required=True)
     d = sub.add_parser("demo"); d.set_defaults(run=demo); d.add_argument("--kmh", type=float, default=36, help="tốc độ xe máy")

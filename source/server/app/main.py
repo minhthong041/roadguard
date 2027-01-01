@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import (BackgroundTasks, Depends, FastAPI, Form, Header, HTTPException, Query, Request, UploadFile,
-                     WebSocket, WebSocketDisconnect)
+                     Response, WebSocket, WebSocketDisconnect)
 from fastapi.responses import FileResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
@@ -93,6 +93,12 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="RoadGuard", lifespan=lifespan)
 basic = HTTPBasic(auto_error=False)
+log = logging.getLogger("roadguard.web")
+
+# Safari (WebKit bug 80362) không gửi Basic Auth khi mở WebSocket, nên đăng nhập xong thì cấp thêm cookie phiên.
+# Giá trị ngẫu nhiên, không suy ra được mật khẩu; khởi động lại server thì đổi.
+SESSION_COOKIE = "roadguard_session"
+SESSION_TOKEN = secrets.token_urlsafe(32)
 
 
 def allowed(conn: HTTPConnection, password: str | None) -> bool:
@@ -101,9 +107,17 @@ def allowed(conn: HTTPConnection, password: str | None) -> bool:
     return conn.client is not None and conn.client.host in ("127.0.0.1", "::1", "testclient")
 
 
-def admin(request: Request, login: Annotated[HTTPBasicCredentials | None, Depends(basic)]) -> None:
+def give_session(request: Request, response: Response) -> None:
+    if config.ADMIN_PASSWORD:       # không đặt mật khẩu thì chỉ xét địa chỉ máy, không cần cookie
+        response.set_cookie(SESSION_COOKIE, SESSION_TOKEN, path="/ws/live", httponly=True, samesite="strict",
+                            secure=request.url.scheme == "https")
+
+
+def admin(request: Request, response: Response,
+          login: Annotated[HTTPBasicCredentials | None, Depends(basic)]) -> None:
     if not allowed(request, login.password if login else None):
         raise HTTPException(401, "Cần đăng nhập", {"WWW-Authenticate": 'Basic realm="RoadGuard"'})
+    give_session(request, response)     # dashboard tải lại định kỳ nên cookie cũ tự được thay
 
 
 Admin = Depends(admin)
@@ -238,10 +252,16 @@ async def ws_live(ws: WebSocket) -> None:
         password = login.password if login else None
     except HTTPException:
         pass
+    cookie = ws.cookies.get(SESSION_COOKIE)
+    session = cookie is not None and secrets.compare_digest(cookie.encode(), SESSION_TOKEN.encode())
     origin = ws.headers.get("origin")
-    if not allowed(ws, password) or (origin and origin.split("//")[-1] != ws.headers.get("host")):
+    same_origin = not origin or origin.split("//")[-1] == ws.headers.get("host")
+    how = f"header Authorization: {'có' if password else 'không'}, cookie phiên: {'đúng' if session else 'không'}"
+    if not (session or allowed(ws, password)) or not same_origin:
+        log.warning("Từ chối /ws/live (%s, Origin %s)", how, "khớp" if same_origin else "lạ")
         await ws.close(1008)
         return
+    log.warning("Mở /ws/live (%s)", how)
     await ws.accept()
     q: asyncio.Queue = asyncio.Queue(maxsize=500)
     live.queues.add(q)
@@ -274,8 +294,10 @@ def health() -> dict:
 
 
 @app.get("/", dependencies=[Admin])
-def dashboard() -> FileResponse:
-    return FileResponse(config.ROOT / "static" / "index.html")
+def dashboard(request: Request) -> FileResponse:
+    page = FileResponse(config.ROOT / "static" / "index.html")
+    give_session(request, page)     # trả thẳng FileResponse thì cookie đặt trong admin() không đi kèm
+    return page
 
 
 app.mount("/static", StaticFiles(directory=config.ROOT / "static"), name="static")
