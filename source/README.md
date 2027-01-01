@@ -35,6 +35,12 @@ Bản đồ nền tải từ OpenStreetMap nên cần Internet. Khi mất mạng
 
 Chế độ này không mã hóa đường truyền, chỉ dùng trong mạng riêng của nhóm.
 
+## Trang cảnh báo trên điện thoại
+
+Mở `/driver` rồi bấm **Bắt đầu**. Điện thoại đóng vai một xe (mã `DT-…`): gửi vị trí mỗi giây, đổi màu, kêu và rung (iPhone không rung) khi tới gần điểm nguy hiểm. Nó không có cảm biến nên đi qua một điểm không làm giảm độ tin cậy.
+
+Trình duyệt chỉ cho định vị khi mở bằng **HTTPS hoặc localhost**: trên laptop dùng http://127.0.0.1:8000/driver. Mở bằng `http://<IP laptop>:8000` trên điện thoại sẽ **không** lấy được vị trí; muốn thử ngoài đường cần máy chủ có HTTPS (bản cloud).
+
 ## AI ảnh
 
 | Lựa chọn | Ý nghĩa |
@@ -64,6 +70,6 @@ Kết quả ngày 25/12/2026, mọi chương trình cùng chạy trên một lap
 ## Chưa có
 
 - Dữ liệu và mô hình rung cho ô tô thật; ô tô hiện chỉ có trong máy chủ, dashboard và xe ảo.
-- Telegram, trang cảnh báo trên điện thoại, lưu ảnh lên Supabase Storage và triển khai Railway.
+- Telegram, lưu ảnh lên Supabase Storage và triển khai Railway.
 - Phân quyền theo từng xe trên MQTT: ai có tài khoản MQTT chung đều gửi được dữ liệu dưới tên xe khác.
 - Mức tăng theo số xe (0,5) và mức giảm khi xe đi qua mà không báo (0,9; ô tô đi qua ổ gà 0,95) là giá trị khởi đầu trong `server/app/config.py`, chưa hiệu chỉnh.
