@@ -108,11 +108,11 @@ void mqttLoop() {
 }
 
 bool mqttConnected() {
-    return client.connected();
+    return WiFi.status() == WL_CONNECTED && client.connected();
 }
 
 bool mqttPublish(const char* kind, const char* payload, uint8_t qos) {
-    if (!client.connected()) return false;
+    if (!mqttConnected()) return false;
     char topic[64];
     snprintf(topic, sizeof(topic), TOPIC_PREFIX "%s", kind);
     return client.publish(topic, qos, false, payload) != 0;
