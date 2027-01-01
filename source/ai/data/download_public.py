@@ -1,15 +1,18 @@
-"""Tải dữ liệu công khai (rung PVS và ảnh ổ gà) từ Kaggle vào data/raw/.
+"""Tải dữ liệu công khai (rung và ảnh ổ gà) từ Kaggle, Figshare, Zenodo vào data/raw/.
 
-Chỉ dùng thư viện chuẩn, không cần tài khoản Kaggle. Chạy lại thì bỏ qua file đã có.
+Chỉ dùng thư viện chuẩn, không cần tài khoản. Chạy lại thì bỏ qua bộ đã có.
 
     python download_public.py --list     # chỉ xem sẽ tải gì
-    python download_public.py            # tải cả hai bộ
+    python download_public.py            # tải tất cả
     python download_public.py --only pvs
 """
 
 import argparse
+import hashlib
 import io
+import os
 import shutil
+import subprocess
 import sys
 import urllib.parse
 import urllib.request
@@ -29,17 +32,102 @@ PVS_FILES = [
     for name in ("dataset_gps_mpu_left.csv", "dataset_labels.csv")
 ]
 
+# Phần "Isolated Data" của RoadSens-4M, bản 3 trên Figshare.
+ROADSENS = "https://ndownloader.figshare.com/files/58678315"
+ROADSENS_MD5 = "4d0d3a60f08e431019e8130ab43f1fdb"
 
-def fetch(url: str, target: Path) -> None:
-    """Tải vào file .part rồi mới đổi tên, để file dở dang không bị coi là đã xong."""
+# RDD2022 là một file zip 13 GB, bên trong mỗi nước một file zip không nén thêm.
+# Chỉ tải đúng đoạn byte của China_MotorBike.zip (192 MB).
+RDD = "https://ndownloader.figshare.com/files/38030910"
+RDD_START, RDD_SIZE = 160_193_651, 192_030_116
+RDD_MD5 = "d1ceef15f617c9de109293f161e8eff8"
+
+MANHOLES = "https://zenodo.org/api/records/17834373/files/archive.zip/content"
+MANHOLES_MD5 = "ef8b402e9f7ee7d2e64919f21ad6ab6a"
+
+
+def fetch(url: str, target: Path, md5: str = "", start: int = 0, size: int = 0) -> None:
+    """Tải vào file .part rồi mới đổi tên, để file dở dang không bị coi là đã xong.
+
+    Có `size` thì chỉ tải `size` byte tính từ `start`.
+    """
     target.parent.mkdir(parents=True, exist_ok=True)
     part = target.with_name(target.name + ".part")
-    with urllib.request.urlopen(url, timeout=60) as response, part.open("wb") as out:
-        shutil.copyfileobj(response, out, 1 << 20)
+    request = urllib.request.Request(url)
+    if size:
+        request.add_header("Range", f"bytes={start}-{start + size - 1}")
+    with urllib.request.urlopen(request, timeout=60) as response:
+        if size and response.status != 206:
+            raise OSError(f"máy chủ không cho tải một phần file: {target.name}")
+        with part.open("wb") as out:
+            shutil.copyfileobj(response, out, 1 << 20)
         expected = response.headers.get("Content-Length")
     if expected and part.stat().st_size != int(expected):
         raise OSError(f"tải thiếu dữ liệu: {target.name}")
+    if md5:
+        with part.open("rb") as file:
+            if hashlib.file_digest(file, "md5").hexdigest() != md5:
+                raise OSError(f"sai mã MD5, file hỏng hoặc đã đổi: {target.name}")
     part.replace(target)
+
+
+def extract_rar(packed: Path, folder: Path) -> None:
+    """Giải nén RAR bằng tar có sẵn trong Windows 10 trở lên, hoặc 7-Zip."""
+    folder.mkdir(parents=True, exist_ok=True)
+    # Gọi đúng tar của Windows, vì tar trong Git Bash không đọc được RAR.
+    tar = Path(os.environ.get("SystemRoot", "C:/Windows")) / "System32" / "tar.exe"
+    bsdtar = str(tar) if tar.exists() else shutil.which("bsdtar")
+    seven_zip = shutil.which("7z")
+    if bsdtar:
+        command = [bsdtar, "-xf", str(packed), "-C", str(folder)]
+    elif seven_zip:
+        command = [seven_zip, "x", "-y", f"-o{folder}", str(packed)]
+    else:
+        raise SystemExit("Cần bsdtar hoặc 7-Zip (lệnh 7z) để giải nén file RAR của RoadSens-4M")
+    subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
+
+
+def download_archive(name: str, url: str, **options) -> None:
+    """Tải một file zip và giải nén vào raw/<name>/data/, kể cả RAR nằm bên trong."""
+    folder = RAW / name
+    if (folder / "data").exists():
+        print("đã có ", name)
+        return
+    packed = folder / "download.zip"
+    if not packed.exists():
+        print("đang tải", name, flush=True)
+        fetch(url, packed, **options)
+    print("đang giải nén", name, flush=True)
+    # Giải nén vào thư mục tạm, xong mới đổi tên thành data/.
+    unzipped, result = folder / "unzip.part", folder / "data.part"
+    for old in (unzipped, result):
+        if old.exists():
+            shutil.rmtree(old)
+    with zipfile.ZipFile(packed) as archive:
+        archive.extractall(unzipped)
+    rars = sorted(unzipped.rglob("*.rar"))
+    if rars:
+        for rar in rars:
+            extract_rar(rar, result / rar.stem)
+        shutil.rmtree(unzipped)
+    else:
+        unzipped.replace(result)
+    result.replace(folder / "data")
+    packed.unlink()
+
+
+def download_roadsens() -> None:
+    download_archive("roadsens4m", ROADSENS, md5=ROADSENS_MD5)
+
+
+def download_rdd() -> None:
+    download_archive(
+        "rdd2022_china_motorbike", RDD, md5=RDD_MD5, start=RDD_START, size=RDD_SIZE
+    )
+
+
+def download_manholes() -> None:
+    download_archive("potholes_cracks_manholes", MANHOLES, md5=MANHOLES_MD5)
 
 
 def download_pvs() -> None:
@@ -77,24 +165,29 @@ def download_potholes() -> None:
     packed.unlink()
 
 
+DATASETS = {
+    "pvs": (download_pvs, f"{PVS} ({len(PVS_FILES)} file, 636 MB)"),
+    "potholes": (download_potholes, f"{POTHOLES} (48 MB)"),
+    "roadsens4m": (download_roadsens, "RoadSens-4M, phần Isolated Data (141 MB)"),
+    "rdd2022_china_motorbike": (download_rdd, "RDD2022, phần China_MotorBike (192 MB)"),
+    "potholes_cracks_manholes": (download_manholes, "Potholes, Cracks and Manholes (193 MB)"),
+}
+
+
 def main() -> None:
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="Tải dữ liệu công khai vào data/raw/")
-    parser.add_argument("--only", choices=["pvs", "potholes"], help="chỉ tải một bộ")
+    parser.add_argument("--only", choices=list(DATASETS), help="chỉ tải một bộ")
     parser.add_argument("--list", action="store_true", help="chỉ liệt kê, không tải")
     args = parser.parse_args()
 
-    if args.list:
-        if args.only != "potholes":
-            print(f"{PVS} ({len(PVS_FILES)} file)", *PVS_FILES, sep="\n  ")
-        if args.only != "pvs":
-            print(f"{POTHOLES} (cả bộ)")
-        return
-    if args.only != "potholes":
-        download_pvs()
-    if args.only != "pvs":
-        download_potholes()
+    for name in [args.only] if args.only else DATASETS:
+        download, description = DATASETS[name]
+        if args.list:
+            print(f"{name}: {description}")
+        else:
+            download()
 
 
 if __name__ == "__main__":
