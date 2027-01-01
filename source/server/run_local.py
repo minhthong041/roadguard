@@ -36,7 +36,7 @@ def register_demo_cars(token: str) -> None:
 
 
 def main() -> None:
-    for stream in (sys.stdout, sys.stderr):     # Windows dùng cp1252 khi output vào file, không in được tiếng Việt
+    for stream in (sys.stdout, sys.stderr):     # output vào file thì Windows dùng bảng mã của máy, không in được tiếng Việt
         stream.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--lan", action="store_true", help="cho thiết bị cùng mạng kết nối")
