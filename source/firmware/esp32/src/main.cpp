@@ -9,6 +9,7 @@
 #include <sys/time.h>
 #include <time.h>
 
+#include "alert_set.h"
 #include "config.h"
 #include "mqtt_link.h"
 #include "pins.h"
@@ -43,7 +44,7 @@ struct AlertMsg {
     char json[ALERT_MAX];
 };
 QueueHandle_t alertQueue;
-bool warning = false;
+AlertSet openAlerts;  // còn phần tử thì LED nháy
 
 void onAlert(const char* json, size_t len) {
     static AlertMsg msg;  // chỉ tác vụ MQTT dùng
@@ -64,15 +65,18 @@ void handleAlerts() {
             continue;
         }
         const char* action = doc["action"] | "";
-        if (strcmp(action, "warn") == 0) {
-            warning = true;
+        const int64_t id = doc["alert_id"] | static_cast<int64_t>(0);
+        if (id <= 0) {
+            Serial.printf("Cảnh báo thiếu alert_id: %s\n", msg.json);
+        } else if (strcmp(action, "warn") == 0) {
+            openAlerts.add(id);
             Serial.printf("CẢNH BÁO: %s\n", doc["message"] | "");
         } else if (strcmp(action, "clear") == 0) {
-            warning = false;
-            Serial.println("Đã tắt cảnh báo");
+            openAlerts.remove(id);
+            Serial.println(openAlerts.any() ? "Đã qua một điểm, phía trước còn cảnh báo" : "Đã tắt cảnh báo");
         }
     }
-    digitalWrite(PIN_LED, warning && (millis() / 200) % 2 == 0 ? HIGH : LOW);
+    digitalWrite(PIN_LED, openAlerts.any() && (millis() / 200) % 2 == 0 ? HIGH : LOW);
 }
 
 // Giờ epoch tính bằng ms, trả về 0 nếu NTP chưa trả lời
@@ -148,6 +152,7 @@ void stopSim() {
 }
 
 void startSim(double targetLat, double targetLon) {
+    openAlerts.clear();  // bỏ cảnh báo còn kẹt nếu bản tin "clear" bị mất
     simRunning = true;
     simTargetLat = targetLat;
     simStartMs = millis();

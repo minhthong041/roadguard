@@ -20,16 +20,18 @@ Chưa có repo:
 ```powershell
 git clone https://github.com/minhthong041/roadguard.git
 cd roadguard
-git switch thuy/firmware-mqtt
+git switch main
 ```
 
 Đã có repo (mở PowerShell tại thư mục gốc):
 
 ```powershell
 git fetch origin
-git switch thuy/firmware-mqtt
+git switch main
 git pull
 ```
+
+Khi PR của việc 11 chưa được merge thì thay `main` bằng `thuy/firmware-mqtt`.
 
 Từ đây, mọi lệnh đều bắt đầu từ **thư mục gốc** của repo.
 
@@ -128,7 +130,9 @@ $env:PYTHONUTF8 = "1"
 | `go <lat> <lon>` | Đặt xe giả cách điểm đó 200 m về phía nam, chạy về hướng bắc 20 km/h, quá điểm 50 m thì dừng (khoảng 45 giây) |
 | `stop` | Dừng xe giả tại chỗ |
 
-Gõ dòng khác thì Serial in lại hướng dẫn. Vị trí mặc định sau khi khởi động là `10.8471 106.7865`. Nhịp tim gửi mỗi 1 giây khi xe chạy, 10 giây khi đứng yên. Nếu `stop` lúc LED đang nháy, LED còn nháy cho tới lần `go` sau hoặc khi reset. Nếu mất kết nối giữa lúc đang cảnh báo, bản tin `clear` có thể bị mất, LED còn nháy cho tới khi nhận được `clear` sau đó hoặc khi reset.
+Gõ dòng khác thì Serial in lại hướng dẫn. Vị trí mặc định sau khi khởi động là `10.8471 106.7865`. Nhịp tim gửi mỗi 1 giây khi xe chạy, 10 giây khi đứng yên. Nếu `stop` lúc LED đang nháy, LED còn nháy cho tới lần `go` sau hoặc khi reset. Nếu mất kết nối giữa lúc đang cảnh báo, bản tin `clear` có thể bị mất, LED còn nháy cho tới lần `go` sau hoặc khi reset.
+
+Có nhiều điểm cảnh báo cùng lúc thì LED nháy cho tới khi qua hết. Cách thử: tạo hai điểm cách nhau khoảng 40 m theo hướng bắc nam (chênh vĩ độ `0.00036`), rồi `go` tới điểm phía bắc; qua điểm đầu LED vẫn phải nháy.
 
 ## 8. Bốn bước kiểm tra
 
