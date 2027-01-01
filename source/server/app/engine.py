@@ -201,7 +201,8 @@ class Engine:
         self.send(device_id, {"action": "warn", "alert_id": row["id"], "hazard_id": z["id"], "type": z["type"],
                               "confirmed": confirmed, "distance_m": round(dist, 1), "message": text,
                               "heartbeat_sent_at": hb.sent_at})
-        self.notify({"kind": "alert", "device_id": device_id, "hazard_id": z["id"], "message": text})
+        self.notify({"kind": "alert", "device_id": device_id, "hazard_id": z["id"], "message": text,
+                     "lat": z["lat"], "lon": z["lon"]})
         return True
 
     def _clear(self, conn, device_id: str, z: dict, closest: float) -> None:
