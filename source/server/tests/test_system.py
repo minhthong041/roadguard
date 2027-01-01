@@ -14,6 +14,8 @@ from pathlib import Path
 import httpx
 import psycopg
 import pytest
+from websockets.exceptions import InvalidStatus
+from websockets.sync.client import connect
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT.parent / "virtual_car")]
@@ -304,3 +306,42 @@ def test_report_between_two_hazards_merges_them(db, car):
     wait(lambda: count(db, "hazards") == 2)
     report(car(), 8)
     wait(lambda: (h := hazard(db)) and h[2] == 3)
+
+
+def test_ws_live_accepts_session_cookie(server, db):
+    """Safari trên iPhone không gửi Basic Auth khi mở WebSocket nên /ws/live phải nhận cookie phiên."""
+    password, auth = "mat-khau-thu", ("admin", "mat-khau-thu")
+    ws_url = f"ws://127.0.0.1:{HTTP}/ws/live"
+
+    def opens(cookie=None, origin=URL):
+        headers = {"Cookie": cookie} if cookie else {}
+        try:
+            with connect(ws_url, origin=origin, additional_headers=headers):
+                return True
+        except InvalidStatus:
+            return False
+
+    server.stop()
+    try:
+        server.start(ADMIN_PASSWORD=password)
+        assert "set-cookie" not in httpx.get(URL, auth=("admin", "sai")).headers
+
+        page = httpx.get(URL, auth=auth).headers["set-cookie"]
+        attributes = page.lower()
+        assert "httponly" in attributes and "samesite=strict" in attributes
+        assert password not in page
+        cookie = page.split(";")[0]
+
+        assert opens(cookie)
+        assert not opens()
+        assert not opens(cookie.split("=")[0] + "=sai")
+        assert not opens(cookie, origin="http://trang-la.example")
+
+        # Server khởi động lại thì cookie cũ hết hiệu lực; lần tải định kỳ của dashboard cấp cookie mới
+        server.stop()
+        server.start(ADMIN_PASSWORD=password)
+        assert not opens(cookie)
+        assert opens(httpx.get(f"{URL}/api/devices", auth=auth).headers["set-cookie"].split(";")[0])
+    finally:
+        server.stop()
+        server.start()

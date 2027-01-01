@@ -1,0 +1,48 @@
+# AI và dữ liệu
+
+| Thư mục | Nội dung |
+|---|---|
+| `data/` | Dữ liệu, không đưa lên Git |
+| `vibration/` | Xử lý dữ liệu rung |
+| `tests/` | Kiểm thử bằng tín hiệu giả lập |
+
+## Xử lý dữ liệu rung
+
+Mở PowerShell tại thư mục `source/ai`:
+
+```powershell
+python -m pip install -r requirements.txt
+python vibration/make_windows.py pvs    # cắt cửa sổ, khoảng 1 phút
+python vibration/split_by_run.py pvs    # chia train/val/test theo lượt chạy
+python -m pytest tests
+```
+
+Với dữ liệu tự thu, đặt file của thiết bị vào `data/raw/device/<tuyến>/<lượt>.csv` rồi thay `pvs` bằng `device`. Mỗi file là một lượt chạy, cột theo mục 9.2 của tài liệu tổng quan, `label` là 0 bình thường, 1 ổ gà, 2 gờ giảm tốc, 3 đường xấu. Script cảnh báo nếu gia tốc trung bình lệch xa 9,8 m/s², thường do ghi sai đơn vị.
+
+Các bước:
+
+1. **Làm sạch** (`clean.py`): đưa về đúng 100 Hz, cắt đoạn ở chỗ hở quá 50 ms, lọc thông cao 0,5 Hz, bỏ lúc xe chạy dưới 5 km/h hoặc mất GPS quá 2 giây. Bộ lọc chỉ dùng mẫu quá khứ để ESP32 tính lại được y hệt.
+2. **Bù trễ bấm nút** (chỉ với `device`): người đi xe bấm sau khi đã xóc, nên nhãn ổ gà và gờ được dời về cú xóc mạnh nhất trong 2 giây trước lúc bấm, kể cả khi nhãn đường xấu đang bật. Nếu trong khoảng đó có chỗ hở quá 50 ms thì bỏ lần bấm và 2 giây trước nó. Nhãn đường xấu giữ nguyên, vì vậy cột `label` phải bằng 3 trong suốt đoạn đường xấu, không chỉ một mẫu lúc bấm.
+3. **Cắt cửa sổ** (`make_windows.py`): 150 mẫu, trượt 50 mẫu, 7 kênh `ax, ay, az, gx, gy, gz, speed_kmh`. Cửa sổ nhận nhãn ổ gà hoặc gờ khi chứa ít nhất nửa sự kiện (hoặc nửa cửa sổ, nếu sự kiện dài hơn), nhãn đường xấu khi ít nhất nửa cửa sổ là đường xấu. Cửa sổ có nhãn không rõ ràng bị bỏ.
+4. **Chia tập** (`split_by_run.py`): gần 70/15/15 nhất mà vẫn giữ nguyên từng lượt chạy. Thêm `--by route` để giữ nguyên từng tuyến.
+
+Đọc kết quả:
+
+```python
+data = np.load("data/processed/pvs_windows.npz")
+plan = json.load(open("data/processed/pvs_split_run.json", encoding="utf-8"))
+train = np.isin(data["run"], plan["train"])
+X, y = data["X"][train], data["y"][train]
+```
+
+### Kết quả với PVS
+
+Cảm biến `dashboard`, số cửa sổ:
+
+| Tập | Lượt | `binh_thuong` | `o_ga` | `go_giam_toc` | `duong_xau` |
+|---|---|---|---|---|---|
+| train | 1, 3, 4, 5, 6, 8 | 5.043 | 0 | 230 | 2.569 |
+| val | 2 | 973 | 0 | 41 | 609 |
+| test | 7, 9 | 1.561 | 0 | 70 | 414 |
+
+PVS không có ổ gà. Các lượt trong tập test đi cùng tuyến với lượt trong tập train, nên số đo trên tập này cao hơn so với khi gặp đường mới. PVS chỉ có 3 tuyến nên `--by route` chia mỗi tập đúng một tuyến.
