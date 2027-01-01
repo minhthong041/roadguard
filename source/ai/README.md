@@ -17,12 +17,12 @@ python vibration/split_by_run.py pvs    # chia train/val/test theo lượt chạ
 python -m pytest tests
 ```
 
-Với dữ liệu tự thu, đặt file của thiết bị vào `data/raw/device/<tuyến>/<lượt>.csv` rồi thay `pvs` bằng `device`. Mỗi file là một lượt chạy, cột theo mục 9.2 của tài liệu tổng quan, `label` là 0 bình thường, 1 ổ gà, 2 gờ giảm tốc, 3 đường xấu.
+Với dữ liệu tự thu, đặt file của thiết bị vào `data/raw/device/<tuyến>/<lượt>.csv` rồi thay `pvs` bằng `device`. Mỗi file là một lượt chạy, cột theo mục 9.2 của tài liệu tổng quan, `label` là 0 bình thường, 1 ổ gà, 2 gờ giảm tốc, 3 đường xấu. Script cảnh báo nếu gia tốc trung bình lệch xa 9,8 m/s², thường do ghi sai đơn vị.
 
 Các bước:
 
 1. **Làm sạch** (`clean.py`): đưa về đúng 100 Hz, cắt đoạn ở chỗ hở quá 50 ms, lọc thông cao 0,5 Hz, bỏ lúc xe chạy dưới 5 km/h hoặc mất GPS quá 2 giây. Bộ lọc chỉ dùng mẫu quá khứ để ESP32 tính lại được y hệt.
-2. **Bù trễ bấm nút** (chỉ với `device`): người đi xe bấm sau khi đã xóc, nên nhãn ổ gà và gờ được dời về cú xóc mạnh nhất trong 2 giây trước lúc bấm. Nhãn đường xấu giữ nguyên, vì vậy cột `label` phải bằng 3 trong suốt đoạn đường xấu, không chỉ một mẫu lúc bấm.
+2. **Bù trễ bấm nút** (chỉ với `device`): người đi xe bấm sau khi đã xóc, nên nhãn ổ gà và gờ được dời về cú xóc mạnh nhất trong 2 giây trước lúc bấm, kể cả khi nhãn đường xấu đang bật. Nếu trong khoảng đó có chỗ hở quá 50 ms thì bỏ lần bấm và 2 giây trước nó. Nhãn đường xấu giữ nguyên, vì vậy cột `label` phải bằng 3 trong suốt đoạn đường xấu, không chỉ một mẫu lúc bấm.
 3. **Cắt cửa sổ** (`make_windows.py`): 150 mẫu, trượt 50 mẫu, 7 kênh `ax, ay, az, gx, gy, gz, speed_kmh`. Cửa sổ nhận nhãn ổ gà hoặc gờ khi chứa ít nhất nửa sự kiện (hoặc nửa cửa sổ, nếu sự kiện dài hơn), nhãn đường xấu khi ít nhất nửa cửa sổ là đường xấu. Cửa sổ có nhãn không rõ ràng bị bỏ.
 4. **Chia tập** (`split_by_run.py`): gần 70/15/15 nhất mà vẫn giữ nguyên từng lượt chạy. Thêm `--by route` để giữ nguyên từng tuyến.
 

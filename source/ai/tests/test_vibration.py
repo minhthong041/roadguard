@@ -1,6 +1,7 @@
 """Kiểm thử xử lý dữ liệu rung bằng tín hiệu giả lập, không cần tải dữ liệu."""
 
 import sys
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -9,7 +10,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "vibration"))
 
-from clean import GO_GIAM_TOC, O_GA, CHANNELS, COLUMNS, IMU, clean, read_device, read_pvs
+from clean import CHANNELS, COLUMNS, DUONG_XAU, GO_GIAM_TOC, IMU, O_GA, clean, read_device, read_pvs
 from make_windows import cut
 from split_by_run import split
 
@@ -140,6 +141,71 @@ def test_bad_road_press_only_drops_reaction_time():
     df.loc[500:799, "label"] = 3
     (segment,) = clean(df, pressed=True)
     assert segment["label"].value_counts().to_dict() == {0: 500, 3: 300, -1: 200}
+
+
+def check_shock_windows(segments):
+    """Cửa sổ ổ gà phải chứa cú xóc, cửa sổ lớp khác thì không. Trả về số cửa sổ ổ gà."""
+    count = 0
+    for segment in segments:
+        X, y, _ = cut(segment)
+        shaky = np.abs(X[:, :, 2]).max(axis=1) > 15
+        assert shaky[y == O_GA].all()
+        assert not shaky[y != O_GA].any()
+        count += int((y == O_GA).sum())
+    return count
+
+
+@pytest.mark.parametrize("presses", [[0], [0, 2, 10]], ids=["mot_lan", "nut_doi"])
+@pytest.mark.parametrize("delay", [30, 50, 80, 100, 150])
+def test_pothole_press_inside_bad_road(delay, presses):
+    df = shaken(400)
+    df.loc[200:800, "label"] = DUONG_XAU
+    df.loc[[400 + delay + extra for extra in presses], "label"] = O_GA
+    segments = clean(df, pressed=True)
+    assert check_shock_windows(segments) == 3
+    assert (segments[0]["label"] == DUONG_XAU).any()
+
+
+@pytest.mark.parametrize("road", [0, DUONG_XAU])
+@pytest.mark.parametrize("gaps", [[430], [420, 440]])
+def test_gap_between_shock_and_press_drops_the_press(gaps, road):
+    df = shaken(400).assign(label=road)
+    df.loc[480, "label"] = O_GA
+    for at in gaps:
+        df.loc[at:, "timestamp_ms"] += 100
+    segments = clean(df, pressed=True)
+    assert len(segments) == len(gaps) + 1
+    assert check_shock_windows(segments) == 0
+    # Chỉ bỏ 2 giây trước lúc bấm, phần còn lại vẫn dùng được.
+    labels = np.concatenate([seg["label"] for seg in segments])
+    assert (labels == -1).sum() == 201
+
+
+def test_gap_right_after_shock_keeps_label_in_its_segment():
+    df = shaken(400)
+    df.loc[405:415, "label"] = O_GA  # giữ nút qua chỗ hở
+    df.loc[410:, "timestamp_ms"] += 100
+    before, after = clean(df, pressed=True)
+    assert before["label"][400] == O_GA
+    assert not (after["label"] == O_GA).any()
+
+
+def test_bad_road_continues_across_gap():
+    df = ride(label=DUONG_XAU)
+    df.loc[500:, "timestamp_ms"] += 100
+    assert all((seg["label"] == DUONG_XAU).all() for seg in clean(df, pressed=True))
+
+
+@pytest.mark.parametrize("scale, warns", [(1, False), (1 / 9.81, True), (1000 / 9.81, True)])
+def test_wrong_acceleration_unit_warns(tmp_path, scale, warns):
+    path = tmp_path / "a.csv"
+    df = ride(100)
+    df[["ax", "ay", "az"]] *= scale
+    df.to_csv(path, index=False)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        read_device(path)
+    assert any("m/s²" in str(w.message) for w in caught) == warns
 
 
 def test_read_device(tmp_path):

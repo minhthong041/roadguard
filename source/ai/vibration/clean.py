@@ -3,6 +3,7 @@
 Đầu ra dùng chung cho mọi nguồn: gia tốc m/s², tốc độ quay độ/giây, tốc độ xe km/h.
 """
 
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -23,6 +24,7 @@ MAX_GAP_MS = 50  # hở lâu hơn thì cắt thành hai đoạn, không nội su
 GPS_TIMEOUT_MS = 2000
 MIN_SPEED_KMH = 5.0
 HIGHPASS_HZ = 0.5
+GRAVITY_RANGE = (8.0, 12.0)  # độ lớn gia tốc trung bình hợp lý, 9 lượt PVS nằm trong 9,9 đến 10,3
 
 # Người đi xe bấm nút sau cú xóc. Hai giá trị dưới là khởi đầu, cần chỉnh khi có dữ liệu tự thu.
 REACTION_MS = 2000  # tìm cú xóc trong khoảng này trước lúc bấm
@@ -42,6 +44,12 @@ def read_device(path: Path) -> pd.DataFrame:
     df["label"] = df["label"].fillna(BINH_THUONG).astype(int)
     if not df["label"].between(0, len(CLASSES) - 1).all():
         raise ValueError(f"{path}: cột label chỉ được có giá trị 0 đến 3")
+    gravity = np.linalg.norm(df[["ax", "ay", "az"]].dropna(), axis=1)
+    if len(gravity) and not GRAVITY_RANGE[0] <= gravity.mean() <= GRAVITY_RANGE[1]:
+        warnings.warn(
+            f"{path}: gia tốc trung bình {gravity.mean():.2f}, lệch xa 9,8 m/s², kiểm tra lại đơn vị",
+            stacklevel=2,
+        )
     # Chưa bắt được vệ tinh thì nhiều thư viện GPS trả về tọa độ 0, 0.
     df.loc[(df["lat"] == 0) & (df["lon"] == 0), GPS] = np.nan
     return df
@@ -104,12 +112,15 @@ def highpass(values: np.ndarray) -> np.ndarray:
     return sosfilt(sos, values, axis=0, zi=start)[0]
 
 
-def align_presses(labels: np.ndarray, imu: np.ndarray) -> np.ndarray:
+def align_presses(labels: np.ndarray, imu: np.ndarray, segment: np.ndarray) -> np.ndarray:
     """Dời nhãn ổ gà và gờ từ lúc bấm nút về cú xóc mạnh nhất ngay trước đó.
 
     Dùng được cả khi nút chỉ ghi một mẫu lẫn khi ghi suốt lúc giữ nút. Phần còn lại quanh
     lần bấm thành KHONG_DUNG, vì không chắc đó là đường bình thường.
     Đường xấu kéo dài nên giữ nguyên, chỉ bỏ khoảng trễ trước lúc bấm.
+
+    segment là số thứ tự đoạn liền mạch của từng mẫu. Nếu có chỗ hở trong khoảng tìm cú xóc
+    thì bỏ lần bấm và cả khoảng đó, vì cú xóc có thể nằm ở đoạn trước hoặc ngay trong chỗ hở.
     """
     reaction = REACTION_MS // STEP_MS
     edges = np.flatnonzero(np.diff(labels)) + 1
@@ -118,8 +129,10 @@ def align_presses(labels: np.ndarray, imu: np.ndarray) -> np.ndarray:
         kind = int(labels[start])
         if kind <= BINH_THUONG:
             continue
-        if presses and presses[-1][0] == kind and (start - presses[-1][2]) * STEP_MS <= SAME_PRESS_MS:
-            presses[-1][2] = end
+        # Giữa hai lần dội có thể xen nhãn đường xấu nên phải tìm lần bấm gần nhất cùng nút.
+        last = next((press for press in reversed(presses) if press[0] == kind), None)
+        if last and (start - last[2]) * STEP_MS <= SAME_PRESS_MS:
+            last[2] = end
         else:
             presses.append([kind, start, end])
 
@@ -132,14 +145,20 @@ def align_presses(labels: np.ndarray, imu: np.ndarray) -> np.ndarray:
         first = max(start - reaction, previous_end)
         before = out[first:start]
         before[before == BINH_THUONG] = KHONG_DUNG
-        if kind in SHOCK_HALF_MS:
-            out[start:end] = KHONG_DUNG
-            shocks.append((kind, first + int(strength[first:end].argmax())))
+        if kind not in SHOCK_HALF_MS:
+            continue  # nhãn đường xấu có thể đang bật lúc bấm ổ gà nên không tính là lần bấm trước
+        out[start:end] = KHONG_DUNG
         previous_end = end
+        if segment[first] != segment[start]:
+            out[first:start] = KHONG_DUNG
+            continue
+        stop = min(end, int(np.searchsorted(segment, segment[start], side="right")))
+        shocks.append((kind, first + int(strength[first:stop].argmax())))
     # Ghi cú xóc sau cùng để lần bấm kế tiếp không xóa mất.
     for kind, peak in shocks:
         half = SHOCK_HALF_MS[kind] // STEP_MS
-        out[max(peak - half, 0) : peak + half + 1] = kind
+        around = slice(max(peak - half, 0), peak + half + 1)
+        out[around] = np.where(segment[around] == segment[peak], kind, out[around])
     return out
 
 
@@ -154,13 +173,21 @@ def clean(df: pd.DataFrame, pressed: bool = False) -> list[pd.DataFrame]:
     # Thời gian lùi lại nghĩa là thiết bị vừa khởi động lại.
     stretch = ((step < 0) | (step > MAX_GAP_MS)).cumsum()
 
-    segments = []
+    # Lọc trước khi bỏ đoạn chậm, vì trên thiết bị bộ lọc cũng chạy liên tục.
+    parts = []
     for _, part in df.groupby(stretch):
         part = resample(part)
-        # Lọc trước khi bỏ đoạn chậm, vì trên thiết bị bộ lọc cũng chạy liên tục.
         part[IMU] = highpass(part[IMU].to_numpy())
-        if pressed:
-            part["label"] = align_presses(part["label"].to_numpy(), part[IMU].to_numpy())
+        parts.append(part)
+    if pressed and parts:
+        # Xử lý các đoạn cùng lúc, vì cú xóc và lúc bấm có thể nằm ở hai đoạn khác nhau.
+        whole = pd.concat(parts, ignore_index=True)
+        segment = np.repeat(np.arange(len(parts)), [len(part) for part in parts])
+        whole["label"] = align_presses(whole["label"].to_numpy(), whole[IMU].to_numpy(), segment)
+        parts = [part for _, part in whole.groupby(segment)]
+
+    segments = []
+    for part in parts:
         keep = part[GPS].notna().all(axis=1) & (part["speed_kmh"] >= MIN_SPEED_KMH)
         block = (keep != keep.shift()).cumsum()
         segments += [seg.reset_index(drop=True) for _, seg in part[keep].groupby(block[keep])]
