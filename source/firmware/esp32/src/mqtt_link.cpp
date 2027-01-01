@@ -17,14 +17,19 @@ AlertHandler alertHandler = nullptr;
 
 uint32_t lastMqttTry = 0;
 uint32_t lastWifiOk = 0;
+uint32_t lastOnline = 0;  // mốc gửi "online" gần nhất
 bool wifiWasUp = false;
 
 char alertBuf[1024];
 
+void publishOnline() {
+    client.publish(TOPIC_PREFIX "status", 1, false, "online");
+}
+
 void onConnect(bool /*sessionPresent*/) {
     Serial.println("MQTT: đã kết nối");
     client.subscribe(TOPIC_PREFIX "alert", 1);
-    client.publish(TOPIC_PREFIX "status", 1, false, "online");
+    publishOnline();
 }
 
 void onDisconnect(espMqttClientTypes::DisconnectReason reason) {
@@ -92,6 +97,13 @@ void mqttLoop() {
         lastMqttTry = now;
         Serial.printf("MQTT: đang nối tới %s:%d\n", MQTT_HOST, MQTT_PORT);
         client.connect();
+    }
+
+    if (!client.connected()) {
+        lastOnline = now;
+    } else if (now - lastOnline >= STATUS_REPEAT_MS) {
+        lastOnline = now;
+        publishOnline();
     }
 }
 
