@@ -114,6 +114,7 @@ $env:PYTHONUTF8 = "1"
 ```
 
 - Build lần đầu tải bộ công cụ vài trăm MB, mất nhiều phút.
+- Nếu tên người dùng Windows hoặc đường dẫn dự án có dấu hay khoảng trắng và build báo lỗi đường dẫn, thử cách sau (chưa kiểm chứng ở đây): tạo thư mục `C:\.platformio` trước (PlatformIO sẽ dùng thư mục này), rồi đặt repo và môi trường `pio-venv` ở đường dẫn đơn giản, ví dụ trong `C:\rg` (khi đó sửa `$pio` cho đúng chỗ).
 - Không thấy cổng: `& $pio device list`. Kiểm tra cáp và driver.
 - Nạp đứng ở `Connecting....`: giữ nút BOOT cho tới khi bắt đầu ghi.
 - Trong cửa sổ monitor, gõ cả dòng lệnh rồi bấm Enter.
@@ -127,7 +128,7 @@ $env:PYTHONUTF8 = "1"
 | `go <lat> <lon>` | Đặt xe giả cách điểm đó 200 m về phía nam, chạy về hướng bắc 20 km/h, quá điểm 50 m thì dừng (khoảng 45 giây) |
 | `stop` | Dừng xe giả tại chỗ |
 
-Gõ dòng khác thì Serial in lại hướng dẫn. Vị trí mặc định sau khi khởi động là `10.8471 106.7865`. Nhịp tim gửi mỗi 1 giây khi xe chạy, 10 giây khi đứng yên. Nếu `stop` lúc LED đang nháy, LED còn nháy cho tới lần `go` sau hoặc khi reset.
+Gõ dòng khác thì Serial in lại hướng dẫn. Vị trí mặc định sau khi khởi động là `10.8471 106.7865`. Nhịp tim gửi mỗi 1 giây khi xe chạy, 10 giây khi đứng yên. Nếu `stop` lúc LED đang nháy, LED còn nháy cho tới lần `go` sau hoặc khi reset. Nếu mất kết nối giữa lúc đang cảnh báo, bản tin `clear` có thể bị mất, LED còn nháy cho tới khi nhận được `clear` sau đó hoặc khi reset.
 
 ## 8. Bốn bước kiểm tra
 

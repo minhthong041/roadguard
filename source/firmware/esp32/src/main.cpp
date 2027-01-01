@@ -215,6 +215,11 @@ void handleSerial() {
     static size_t len = 0;
     while (Serial.available()) {
         const char c = static_cast<char>(Serial.read());
+        // send_on_enter có thể gửi kèm cả ký tự xóa trong dòng
+        if (c == '\b' || c == 0x7f) {
+            if (len > 0) --len;
+            continue;
+        }
         if (c != '\n' && c != '\r') {
             if (len < sizeof(line) - 1) line[len++] = c;
             continue;
