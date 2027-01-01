@@ -28,6 +28,8 @@ def add_device(conn: psycopg.Connection, device_id: str, token: str | None = Non
 
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):     # Windows dùng cp1252 khi output vào file, không in được tiếng Việt
+        stream.reconfigure(encoding="utf-8")
     if len(sys.argv) not in (2, 3):
         sys.exit(__doc__)
     with psycopg.connect(config.DATABASE_URL) as c:
