@@ -30,7 +30,7 @@ Trích dẫn trong báo cáo:
 >
 > A. Khandakar et al., "RoadSens-4M: A Multimodal Smartphone & Camera Dataset for Holistic Road-way Analysis," arXiv:2510.25211, 2025.
 >
-> "RDD2022: A multi-national image dataset for automatic Road Damage Detection," arXiv:2209.08538, 2022.
+> D. Arya, H. Maeda, S. K. Ghosh, D. Toshniwal and Y. Sekimoto, "RDD2022: A multi-national image dataset for automatic Road Damage Detection," arXiv:2209.08538, 2022.
 >
 > E. Giordani, L. Arcioni, M. Gil-Martín and M. R. Marini, "Road Damage Dataset: Potholes, Cracks and Manholes," Zenodo, doi: 10.5281/zenodo.17834373.
 

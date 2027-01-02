@@ -72,19 +72,32 @@ def fetch(url: str, target: Path, md5: str = "", start: int = 0, size: int = 0) 
 
 
 def extract_rar(packed: Path, folder: Path) -> None:
-    """Giải nén RAR bằng tar có sẵn trong Windows 10 trở lên, hoặc 7-Zip."""
-    folder.mkdir(parents=True, exist_ok=True)
+    """Giải nén RAR bằng tar có sẵn trong Windows, tar không đọc được thì thử 7-Zip."""
     # Gọi đúng tar của Windows, vì tar trong Git Bash không đọc được RAR.
     tar = Path(os.environ.get("SystemRoot", "C:/Windows")) / "System32" / "tar.exe"
     bsdtar = str(tar) if tar.exists() else shutil.which("bsdtar")
-    seven_zip = shutil.which("7z")
+    # Bộ cài 7-Zip trên Windows không tự thêm vào PATH.
+    installed = Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "7-Zip" / "7z.exe"
+    seven_zip = shutil.which("7z") or (str(installed) if installed.exists() else None)
+
+    commands = []
     if bsdtar:
-        command = [bsdtar, "-xf", str(packed), "-C", str(folder)]
-    elif seven_zip:
-        command = [seven_zip, "x", "-y", f"-o{folder}", str(packed)]
-    else:
-        raise SystemExit("Cần bsdtar hoặc 7-Zip (lệnh 7z) để giải nén file RAR của RoadSens-4M")
-    subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
+        commands.append([bsdtar, "-xf", str(packed), "-C", str(folder)])
+    if seven_zip:
+        commands.append([seven_zip, "x", "-y", f"-o{folder}", str(packed)])
+    for command in commands:
+        # Xóa phần giải nén dở của lệnh trước.
+        if folder.exists():
+            shutil.rmtree(folder)
+        folder.mkdir(parents=True)
+        try:
+            subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
+            return
+        except subprocess.CalledProcessError as error:
+            print(f"{command[0]} không giải nén được {packed.name} (mã lỗi {error.returncode})")
+    if seven_zip:
+        raise SystemExit(f"Không giải nén được {packed.name}, xem lỗi ở trên")
+    raise SystemExit(f"Cần cài 7-Zip để giải nén {packed.name}, cài xong thì chạy lại")
 
 
 def download_archive(name: str, url: str, **options) -> None:
