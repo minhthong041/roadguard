@@ -18,7 +18,7 @@ from psycopg_pool import ConnectionPool
 from pydantic import BaseModel
 from starlette.requests import HTTPConnection
 
-from . import config, vision
+from . import config, telegram, vision
 from .engine import ACTIVE
 from .mqtt import Bridge
 
@@ -48,7 +48,17 @@ class Live:
 
 
 live = Live()
-bridge = Bridge(pool, live.publish)
+bot = telegram.Bot(config.TELEGRAM_TOKEN, config.TELEGRAM_CHAT_ID, config.TELEGRAM_API)
+
+
+def publish(message: dict) -> None:
+    """Mọi thông báo của engine: đẩy ra dashboard, riêng cảnh báo thì nhắn thêm Telegram."""
+    live.publish(message)
+    if message["kind"] == "alert":
+        bot.alert(message)
+
+
+bridge = Bridge(pool, publish)
 
 
 def clean_up() -> None:

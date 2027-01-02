@@ -35,6 +35,17 @@ Bản đồ nền tải từ OpenStreetMap nên cần Internet. Khi mất mạng
 
 Chế độ này không mã hóa đường truyền, chỉ dùng trong mạng riêng của nhóm.
 
+## Bot Telegram
+
+Máy chủ nhắn một tin khi một xe tới gần điểm nguy hiểm; cùng xe, cùng điểm thì 10 phút mới nhắn lại.
+
+1. Trong Telegram, nhắn `@BotFather`, gõ `/newbot`, đặt tên và lấy token.
+2. Thêm `"telegram_token": "..."` vào `server/data/secrets.json` (tệp này không đưa lên Git).
+3. Nhắn một tin bất kỳ cho bot vừa tạo, rồi chạy trong thư mục `server`: `.venv\Scripts\python -m app.telegram` để lấy chat id.
+4. Thêm `"telegram_chat_id": "..."` vào cùng tệp, rồi chạy lại `run_local.py`.
+
+Trên cloud thì đặt biến môi trường `TELEGRAM_TOKEN` và `TELEGRAM_CHAT_ID`.
+
 ## AI ảnh
 
 | Lựa chọn | Ý nghĩa |
@@ -64,6 +75,6 @@ Kết quả ngày 25/12/2026, mọi chương trình cùng chạy trên một lap
 ## Chưa có
 
 - Dữ liệu và mô hình rung cho ô tô thật; ô tô hiện chỉ có trong máy chủ, dashboard và xe ảo.
-- Telegram, trang cảnh báo trên điện thoại, lưu ảnh lên Supabase Storage và triển khai Railway.
+- Trang cảnh báo trên điện thoại, lưu ảnh lên Supabase Storage và triển khai Railway.
 - Phân quyền theo từng xe trên MQTT: ai có tài khoản MQTT chung đều gửi được dữ liệu dưới tên xe khác.
 - Mức tăng theo số xe (0,5) và mức giảm khi xe đi qua mà không báo (0,9; ô tô đi qua ổ gà 0,95) là giá trị khởi đầu trong `server/app/config.py`, chưa hiệu chỉnh.
