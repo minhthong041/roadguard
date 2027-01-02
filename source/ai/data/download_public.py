@@ -12,6 +12,7 @@ import hashlib
 import io
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import urllib.parse
@@ -71,6 +72,16 @@ def fetch(url: str, target: Path, md5: str = "", start: int = 0, size: int = 0) 
     part.replace(target)
 
 
+def remove_tree(folder: Path) -> None:
+    """Xóa thư mục, kể cả mục chỉ đọc (RAR của RoadSens-4M có một thư mục như vậy)."""
+
+    def retry(function, path, _error):
+        os.chmod(path, stat.S_IRWXU)
+        function(path)
+
+    shutil.rmtree(folder, onexc=retry)
+
+
 def extract_rar(packed: Path, folder: Path) -> None:
     """Giải nén RAR bằng tar có sẵn trong Windows, tar không đọc được thì thử 7-Zip."""
     # Gọi đúng tar của Windows, vì tar trong Git Bash không đọc được RAR.
@@ -88,7 +99,7 @@ def extract_rar(packed: Path, folder: Path) -> None:
     for command in commands:
         # Xóa phần giải nén dở của lệnh trước.
         if folder.exists():
-            shutil.rmtree(folder)
+            remove_tree(folder)
         folder.mkdir(parents=True)
         try:
             subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
@@ -115,14 +126,14 @@ def download_archive(name: str, url: str, **options) -> None:
     unzipped, result = folder / "unzip.part", folder / "data.part"
     for old in (unzipped, result):
         if old.exists():
-            shutil.rmtree(old)
+            remove_tree(old)
     with zipfile.ZipFile(packed) as archive:
         archive.extractall(unzipped)
     rars = sorted(unzipped.rglob("*.rar"))
     if rars:
         for rar in rars:
             extract_rar(rar, result / rar.stem)
-        shutil.rmtree(unzipped)
+        remove_tree(unzipped)
     else:
         unzipped.replace(result)
     result.replace(folder / "data")
