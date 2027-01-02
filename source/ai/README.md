@@ -12,7 +12,7 @@
 python image/pair_images.py data/raw/device/<tuyến>/<lượt>.csv <thư mục ảnh của lượt đó>
 ```
 
-Ảnh đặt tên `esp32_<ms>.jpg` theo đồng hồ ESP32. Người đi xe bấm nút sau khi qua ổ gà, nên với mỗi lần bấm, script tìm cú xóc mạnh nhất trong 2 giây trước đó rồi chép các ảnh chụp trước cú xóc 0,2 đến 0,6 giây vào `data/processed/pairs/images`, ghi bảng ghép `<tuyến>_<lượt>.csv` và báo những lần bấm không có ảnh. Camera nên chụp từ 3 ảnh/giây để khoảng 0,4 giây này luôn có ảnh, và ảnh mỗi lượt để riêng một thư mục.
+Ảnh đặt tên `esp32_<ms>.jpg` theo đồng hồ ESP32. Người đi xe bấm nút sau khi qua ổ gà, nên với mỗi lần bấm, script tìm cú xóc mạnh nhất trong 2 giây trước đó rồi chép các ảnh chụp trước cú xóc 0,2 đến 0,6 giây vào `data/processed/pairs/images`, ghi bảng ghép `<tuyến>_<lượt>.csv` và báo những lần bấm không có ảnh. Tốc độ và vị trí lấy từ lần GPS gần nhất trước cú xóc (tối đa 2 giây). Hai lần bấm cùng rơi vào một cú xóc thì tìm cú xóc rõ sau lần bấm trước, không có thì coi là bấm lặp. Lần bấm có chỗ hở dữ liệu quá 50 ms trước đó bị bỏ và báo ra. Camera nên chụp từ 3 ảnh/giây để khoảng 0,4 giây này luôn có ảnh, và ảnh mỗi lượt để riêng một thư mục.
 
 ## Xử lý dữ liệu rung
 

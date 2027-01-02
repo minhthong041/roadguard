@@ -90,3 +90,48 @@ def test_thu_muc_khong_co_anh_thi_bao_loi(tmp_path):
     (tmp_path / "anh").mkdir()
     with pytest.raises(SystemExit):
         main([str(run), str(tmp_path / "anh"), "--out", str(tmp_path / "ra")])
+
+
+def test_gps_1hz_lay_vi_tri_gan_nhat_truoc_cu_xoc(tmp_path):
+    folder = photos(tmp_path / "anh", T0 + 1600)
+    df = shock(ride({300: 1}), 205)
+    df.loc[df.index % 100 != 0, ["speed_kmh", "lat", "lon"]] = float("nan")
+    [row] = pair(df, folder)
+    assert (row["speed_kmh"], row["lat"], row["lon"]) == (25.0, 10.8, 106.7)
+    df.loc[df.index < 300, ["speed_kmh", "lat", "lon"]] = float("nan")      # mất GPS trước cú xóc
+    assert pd.isna(pair(df, folder)[0]["lat"])
+
+
+def test_hai_o_ga_gan_nhau_khong_bi_gop(tmp_path):
+    df = shock(shock(ride({280: 1, 390: 1}), 200, 40.0), 340)
+    folder = photos(tmp_path / "anh", T0 + 1600, T0 + 3000)
+    assert [(r["press_ms"], r["shock_ms"]) for r in pair(df, folder)] == [
+        (T0 + 2800, T0 + 2000), (T0 + 3900, T0 + 3400)]
+
+
+def test_bo_lan_bam_co_cho_ho_du_lieu_truoc_do_va_bao_ra(tmp_path, capsys):
+    run = tmp_path / "luot1.csv"
+    df = shock(shock(ride({300: 1, 700: 1}), 200), 600)
+    df.drop(range(190, 211)).to_csv(run, index=False)      # cú xóc đầu rơi vào chỗ hở
+    folder = photos(tmp_path / "anh", T0 + 1600, T0 + 5600)
+    main([str(run), str(folder), "--out", str(tmp_path / "ra")])
+    assert pd.read_csv(tmp_path / "ra" / f"{tmp_path.name}_luot1.csv")["press_ms"].tolist() == [T0 + 7000]
+    assert f"{T0 + 3000} ms: dữ liệu bị hở" in capsys.readouterr().out
+
+
+def test_bao_lan_bam_lap(tmp_path, capsys):
+    run = tmp_path / "luot1.csv"
+    shock(ride({250: 1, 300: 1}), 200).to_csv(run, index=False)
+    main([str(run), str(photos(tmp_path / "anh", T0 + 1600)), "--out", str(tmp_path / "ra")])
+    assert f"{T0 + 3000} ms: coi là bấm lặp" in capsys.readouterr().out
+
+
+def test_chay_lai_xoa_anh_cu_cua_luot_do(tmp_path):
+    run = tmp_path / "luot1.csv"
+    shock(ride({300: 1}), 200).to_csv(run, index=False)
+    folder = photos(tmp_path / "anh", T0 + 1600)
+    out = tmp_path / "ra"
+    main([str(run), str(folder), "--out", str(out)])
+    (folder / f"esp32_{T0 + 1600}.jpg").rename(folder / f"esp32_{T0 + 1700}.jpg")
+    main([str(run), str(folder), "--out", str(out)])
+    assert [p.name for p in (out / "images").iterdir()] == [f"{tmp_path.name}_luot1_esp32_{T0 + 1700}.jpg"]
