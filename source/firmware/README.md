@@ -1,6 +1,6 @@
 # Firmware RoadGuard: thử kết nối MQTT (việc 11)
 
-Bản này mới kiểm tra đường truyền giữa ESP32 và máy chủ, **chưa dùng cảm biến, GPS, camera, OLED**. Vị trí và vận tốc là **giả lập**. Board cần dùng: ESP32 DevKit (`esp32dev`), nút BOOT ở GPIO0, LED ở GPIO2.
+Bản này mới kiểm tra đường truyền giữa ESP32 và máy chủ, **chưa dùng cảm biến, GPS, camera, OLED**. Vị trí và vận tốc là **giả lập**. Board cần dùng: ESP32 DevKit (`esp32dev`), nút BOOT ở GPIO0, module LED ở GPIO4 (LED có sẵn trên board ở GPIO2 không nháy). Sơ đồ chân đầy đủ: `esp32/include/pins.h`.
 
 Hướng dẫn dưới đây làm từ đầu trên Windows, dùng PowerShell. Máy tính chạy máy chủ, ESP32 kết nối tới máy tính qua WiFi.
 
