@@ -4,6 +4,7 @@
 |---|---|
 | `data/` | Dữ liệu, không đưa lên Git |
 | `vibration/` | Xử lý dữ liệu rung |
+| `image/` | Xử lý ảnh mặt đường |
 | `tests/` | Kiểm thử bằng tín hiệu giả lập |
 
 ## Xử lý dữ liệu rung
@@ -46,3 +47,32 @@ Cảm biến `dashboard`, số cửa sổ:
 | test | 7, 9 | 1.561 | 0 | 70 | 414 |
 
 PVS không có ổ gà. Các lượt trong tập test đi cùng tuyến với lượt trong tập train, nên số đo trên tập này cao hơn so với khi gặp đường mới. PVS chỉ có 3 tuyến nên `--by route` chia mỗi tập đúng một tuyến.
+
+## Chuẩn bị ảnh công khai
+
+```powershell
+python image/prepare_public.py    # khoảng 30 giây
+```
+
+Script gộp 3 bộ ảnh công khai thành một bộ YOLO một lớp `o_ga` tại `data/processed/images_yolo/`, có sẵn `data.yaml`. Ảnh vết nứt, vết vá và nắp cống không có ổ gà được giữ với nhãn rỗng để giảm báo nhầm.
+
+**Ảnh ra chưa che biển số và khuôn mặt, không tải lên Roboflow khi chưa che.**
+
+| Tập | Nguồn | Ảnh có ổ gà | Ảnh không có | Số khung |
+|---|---|---|---|---|
+| train | Annotated Potholes | 432 | 0 | 1.195 |
+| train | RDD2022 China_MotorBike | 164 | 615 | 235 |
+| train | Potholes, Cracks and Manholes | 559 | 540 | 900 |
+| val | Annotated Potholes | 100 | 0 | 245 |
+| val | Potholes, Cracks and Manholes | 123 | 188 | 178 |
+| test | Annotated Potholes | 133 | 0 | 299 |
+| test | Potholes, Cracks and Manholes | 113 | 167 | 183 |
+
+Cách chia:
+
+- **Annotated Potholes:** giữ tập test của tác giả, val lấy ngẫu nhiên từ phần train vì đây là ảnh rời.
+- **RDD2022:** chỉ dùng để train. Ảnh cùng một chỗ đường nằm ở các số thứ tự cách xa nhau, nên không tách sạch được; nhãn `D40` cũng có chỗ chưa chắc đúng.
+- **Potholes, Cracks and Manholes:** ảnh cắt từ video nên chia theo cụm chụp liền nhau.
+- Tập train chỉ giữ 1 ảnh không có ổ gà cho mỗi ảnh có ổ gà, ưu tiên ảnh nắp cống. Đổi bằng `--empty-ratio`.
+
+Tập test này không có ảnh chụp từ xe máy. Số đo cuối cùng phải lấy trên ảnh tự thu bằng ESP32-CAM.
