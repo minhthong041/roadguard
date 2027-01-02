@@ -37,6 +37,11 @@ class Event(BaseModel):
     impact_time: int = Field(ge=0, le=4_102_444_800_000)    # ms, đến năm 2100
 
 
+def warning_text(kind: str, confirmed: bool, dist: float) -> str:
+    name = NAMES[kind]
+    return (name if confirmed else f"Có thể có {name.lower()}") + f" {round(dist / 10) * 10} m"
+
+
 class Engine:
     """send(topic_con, device_id, nội dung) gửi MQTT; notify(nội dung) đẩy ra dashboard."""
 
@@ -141,8 +146,22 @@ class Engine:
             conn.execute("DELETE FROM hazards WHERE id = ANY(%s)", (merged,))
 
     # ---------- Nhịp tim và cảnh báo ----------
-    def heartbeat(self, conn: psycopg.Connection, device_id: str, hb: Heartbeat, received: float) -> None:
-        """received: time.perf_counter() lúc bản tin tới máy chủ."""
+    def warning(self, conn: psycopg.Connection, device_id: str, lat: float, lon: float) -> dict | None:
+        """Cảnh báo đang hiệu lực gần nhất của thiết bị, khoảng cách tính theo vị trí hiện tại."""
+        rows = conn.execute(
+            """SELECT z.id, z.type, z.lat, z.lon, z.status FROM alerts a JOIN hazards z ON z.id = a.hazard_id
+               WHERE a.device_id = %s AND a.cleared_at IS NULL""", (device_id,)).fetchall()
+        if not rows:
+            return None
+        dist, z = min(((logic.distance_m(lat, lon, z["lat"], z["lon"]), z) for z in rows), key=lambda c: c[0])
+        confirmed = z["status"] == "confirmed"
+        return {"hazard_id": z["id"], "type": z["type"], "confirmed": confirmed, "distance_m": round(dist, 1),
+                "message": warning_text(z["type"], confirmed, dist)}
+
+    def heartbeat(self, conn: psycopg.Connection, device_id: str, hb: Heartbeat, received: float,
+                  passive: bool = False) -> None:
+        """received: time.perf_counter() lúc bản tin tới máy chủ.
+        passive: thiết bị chỉ nhận cảnh báo (điện thoại), không có cảm biến nên đi qua không nói lên điều gì."""
         radius = logic.alert_radius_m(hb.speed_kmh)
         box = max(config.BOX_DEG, radius / 111_000 * 1.05)
         p = hb.model_dump() | {"id": device_id, "box": box, "active": ACTIVE}
@@ -174,7 +193,7 @@ class Engine:
                 closest = min(dist, z["min_distance_m"])
                 passed = moving and off > 90 and dist > 30
                 if passed or dist > radius * 1.2 or z["status"] not in ACTIVE:
-                    self._clear(conn, device_id, z, closest)
+                    self._clear(conn, device_id, z, closest, passive)
                 elif closest < z["min_distance_m"]:
                     conn.execute("UPDATE alerts SET min_distance_m = %s WHERE id = %s", (closest, z["alert_id"]))
             elif moving and dist <= radius and off <= 45:
@@ -196,8 +215,8 @@ class Engine:
                ON CONFLICT DO NOTHING RETURNING id""", (device_id, dist, dist, ms, z["id"])).fetchone()
         if row is None:
             return False
-        name, confirmed = NAMES[z["type"]], z["status"] == "confirmed"
-        text = (name if confirmed else f"Có thể có {name.lower()}") + f" {round(dist / 10) * 10} m"
+        confirmed = z["status"] == "confirmed"
+        text = warning_text(z["type"], confirmed, dist)
         self.send(device_id, {"action": "warn", "alert_id": row["id"], "hazard_id": z["id"], "type": z["type"],
                               "confirmed": confirmed, "distance_m": round(dist, 1), "message": text,
                               "heartbeat_sent_at": hb.sent_at})
@@ -205,11 +224,11 @@ class Engine:
                      "lat": z["lat"], "lon": z["lon"]})
         return True
 
-    def _clear(self, conn, device_id: str, z: dict, closest: float) -> None:
+    def _clear(self, conn, device_id: str, z: dict, closest: float, passive: bool) -> None:
         conn.execute("UPDATE alerts SET cleared_at = now(), min_distance_m = %s WHERE id = %s",
                      (closest, z["alert_id"]))
         self.send(device_id, {"action": "clear", "alert_id": z["alert_id"], "hazard_id": z["id"]})
-        if closest > 20 or z["status"] not in ACTIVE:
+        if passive or closest > 20 or z["status"] not in ACTIVE:
             return
         # Xe đã đi sát qua điểm này: nếu không báo lại thì giảm độ tin cậy
         soft = z["type"] == "pothole" and conn.execute(

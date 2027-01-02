@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import (BackgroundTasks, Depends, FastAPI, Form, Header, HTTPException, Query, Request, UploadFile,
+from fastapi import (BackgroundTasks, Depends, FastAPI, Form, Header, HTTPException, Path as PathParam, Query, Request, UploadFile,
                      Response, WebSocket, WebSocketDisconnect)
 from fastapi.responses import FileResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
@@ -19,7 +19,7 @@ from pydantic import BaseModel
 from starlette.requests import HTTPConnection
 
 from . import config, telegram, vision
-from .engine import ACTIVE
+from .engine import ACTIVE, Heartbeat
 from .mqtt import Bridge
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -171,6 +171,23 @@ def upload_images(event_id: str, device_id: Annotated[str, Form()], images: list
                 saved.append((row["id"], path))
     background.add_task(analyse, event["id"], saved)
     return {"saved": len(saved)}
+
+
+# ---------- Trang cảnh báo trên điện thoại ----------
+# Mã bắt buộc bắt đầu bằng DT- để trang web không giả được thiết bị thật
+PhoneId = Annotated[str, PathParam(pattern=r"^DT-[A-Za-z0-9]{1,16}$")]
+
+
+@app.post("/api/drive/{device_id}/heartbeat", dependencies=[Admin])
+def phone_heartbeat(device_id: PhoneId, hb: Heartbeat) -> dict:
+    with pool.connection() as conn:
+        bridge.engine.heartbeat(conn, device_id, hb, time.perf_counter(), passive=True)
+        return {"warning": bridge.engine.warning(conn, device_id, hb.lat, hb.lon)}
+
+
+@app.get("/driver", dependencies=[Admin])
+def driver() -> FileResponse:
+    return FileResponse(config.ROOT / "static" / "driver.html")
 
 
 # ---------- Dashboard ----------
