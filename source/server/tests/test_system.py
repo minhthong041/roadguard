@@ -310,6 +310,35 @@ def test_report_between_two_hazards_merges_them(db, car):
     wait(lambda: (h := hazard(db)) and h[2] == 3)
 
 
+def phone(m, device="DT-thu1"):
+    lat, lon = east(m)
+    return httpx.post(f"{URL}/api/drive/{device}/heartbeat",
+                      json={"lat": lat, "lon": lon, "speed_kmh": 36, "heading_deg": 90})
+
+
+def test_phone_page_is_warned_and_does_not_lower_confidence(db, car):
+    report(car())
+    wait(lambda: hazard(db))
+    seen = [phone(m).json()["warning"] for m in range(-200, 101, 10)]
+    shown = [w for w in seen if w]
+    assert shown[0]["message"] == "Có thể có ổ gà 120 m" and shown[0]["type"] == "pothole"
+    d = [w["distance_m"] for w in shown]
+    assert d[:13] == pytest.approx(list(range(120, -1, -10)), abs=1) and max(d[13:]) <= 31     # tắt khi đã đi qua
+    assert seen[0] is None and seen[-1] is None
+    assert count(db, "alerts") == 1
+    # Điện thoại không có cảm biến: đi sát qua không được coi là "đường không còn ổ gà"
+    status, confidence, *_, passes = hazard(db)
+    assert passes == 0 and confidence == pytest.approx(0.78)
+
+
+def test_phone_page_cannot_pose_as_a_real_device(db):
+    assert phone(0, "RG01").status_code == 422
+    assert count(db, "devices") == 0
+
+
+def test_phone_page_is_served(server):
+    page = httpx.get(f"{URL}/driver")
+    assert page.status_code == 200 and "/static/driver.js" in page.text
 def test_telegram_message_when_approaching_hazard(server, db, car):
     got = []
 
