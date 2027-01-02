@@ -1,6 +1,6 @@
 # Firmware RoadGuard: thử kết nối MQTT (việc 11)
 
-Bản này mới kiểm tra đường truyền giữa ESP32 và máy chủ, **chưa dùng cảm biến, GPS, camera, OLED**. Vị trí và vận tốc là **giả lập**. Board cần dùng: ESP32 DevKit (`esp32dev`), nút BOOT ở GPIO0, LED ở GPIO2.
+Bản này mới kiểm tra đường truyền giữa ESP32 và máy chủ, **chưa dùng cảm biến, GPS, camera, OLED**. Vị trí và vận tốc là **giả lập**. Board cần dùng: ESP32 DevKit (`esp32dev`), nút BOOT ở GPIO0, module LED ở GPIO4 (LED có sẵn trên board ở GPIO2 không nháy). Sơ đồ chân đầy đủ: `esp32/include/pins.h`.
 
 Hướng dẫn dưới đây làm từ đầu trên Windows, dùng PowerShell. Máy tính chạy máy chủ, ESP32 kết nối tới máy tính qua WiFi.
 
@@ -197,3 +197,34 @@ Nên thử thêm: tắt máy chủ (Ctrl+C) rồi chạy lại, board tự nối
 | Serial báo đã gửi nhưng dashboard không có gì mới | Xem cửa sổ máy chủ có `Bản tin sai định dạng` không. Nếu vừa xóa flash board (`-t erase`), số `EV...` đếm lại từ đầu và máy chủ bỏ qua số đã nhận |
 | Gõ `go` mà không có cảnh báo | Chưa đủ 30 giây sau khi báo, chưa nối MQTT, hoặc gõ tọa độ khác điểm đã báo |
 | `Cổng 1883 đang có chương trình khác dùng` | Tắt bản RoadGuard đang chạy hoặc dịch vụ MQTT khác (ví dụ Mosquitto) |
+
+## 10. Chế độ thu dữ liệu (việc 9)
+
+Chương trình riêng, ghi rung 100 Hz, GPS và nhãn vào thẻ nhớ. Không dùng WiFi nên không cần `secrets.h`. Cần đủ MPU6050, OLED, GPS, còi, LED, 3 nút và module microSD (thẻ FAT32) nối theo `esp32/include/pins.h`.
+
+```powershell
+& $pio run -d source\firmware\esp32 -e logger -t upload
+```
+
+Không giữ nút nào lúc thiết bị khởi động.
+
+| Thao tác | Tác dụng |
+|---|---|
+| GPS có vị trí lần đầu | Tự bắt đầu ghi |
+| Giữ nút 3 trong 3 giây | Dừng ghi và đóng file, hoặc ghi lượt mới (kể cả khi chưa có GPS, để thử trong nhà) |
+| Bấm nút 1 / nút 2 | Gán nhãn ổ gà / gờ giảm tốc, bấm ngay sau cú xóc |
+| Bấm nút 3 | Bắt đầu đoạn đường xấu, bấm lần nữa để kết thúc |
+
+- LED nháy ngắn mỗi giây là đang ghi, sáng liên tục là đang đánh dấu đường xấu.
+- OLED: `DANG GHI`, `DUNG`, `CHO GPS` hoặc `LOI THE`. `MAT MAU` là số mẫu rung bị mất, phải bằng 0.
+- Dừng xe rồi mới giữ nút 3 để đóng file, vì 3 giây giữ nút bị ghi nhãn đường xấu (`clean.py` tự bỏ đoạn dưới 5 km/h). Luôn đóng file trước khi tắt điện. Mất điện đột ngột thì mất nhiều nhất khoảng 1 giây cuối.
+- Mỗi lượt là một file `RG_<ngày>_<giờ>.csv` theo giờ Việt Nam. Ghi khi chưa có GPS thì tên là `RG_chua_co_gio.csv` và thời gian tính từ lúc khởi động.
+- Cột GPS chỉ có giá trị khi có vị trí mới (1 lần mỗi giây), các dòng giữa để trống. `vibration/clean.py` đọc được định dạng này.
+
+Chép file vào `source/ai/data/raw/device/<tên tuyến>/` để xử lý bằng `make_windows.py device`.
+
+Kiểm tra phần đọc GPS, nút và CSV trên máy tính, trong `source\firmware`:
+
+```powershell
+g++ -std=gnu++17 tests/test_data_logger.cpp esp32/src/gps.cpp -o test_data_logger
+```
