@@ -7,8 +7,10 @@ import os
 import socket
 import subprocess
 import sys
+import threading
 import time
 import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import httpx
@@ -337,6 +339,38 @@ def test_phone_page_cannot_pose_as_a_real_device(db):
 def test_phone_page_is_served(server):
     page = httpx.get(f"{URL}/driver")
     assert page.status_code == 200 and "/static/driver.js" in page.text
+def test_telegram_message_when_approaching_hazard(server, db, car):
+    got = []
+
+    class FakeTelegram(BaseHTTPRequestHandler):
+        def do_POST(self):
+            got.append((self.path, json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    api = ThreadingHTTPServer(("127.0.0.1", 0), FakeTelegram)
+    threading.Thread(target=api.serve_forever, daemon=True).start()
+    server.stop()
+    try:
+        server.start(TELEGRAM_TOKEN="t", TELEGRAM_CHAT_ID="42",
+                     TELEGRAM_API=f"http://127.0.0.1:{api.server_port}")
+        report(car())
+        wait(lambda: hazard(db))
+        b = car()
+        for _ in range(2):          # đi qua hai lần: dashboard và xe được báo lại, Telegram thì không
+            drive_past(db, b)
+        wait(lambda: got)
+        time.sleep(0.5)
+        assert len(b.alerts) == 2
+        [(path, body)] = got
+        assert path == "/bott/sendMessage" and "ổ gà" in body["text"] and "maps.google.com" in body["text"]
+    finally:
+        server.stop()
+        server.start()
+        api.shutdown()
 
 
 def test_ws_live_accepts_session_cookie(server, db):

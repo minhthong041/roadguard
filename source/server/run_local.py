@@ -55,6 +55,8 @@ def main() -> None:
                        "MQTT_PORT": str(args.mqtt_port), "MQTT_USER": key["mqtt_user"],
                        "MQTT_PASSWORD": key["mqtt_password"], "AI_MODE": args.ai,
                        "ADMIN_PASSWORD": key["admin_password"] if args.lan else ""}
+        for name in ("TELEGRAM_TOKEN", "TELEGRAM_CHAT_ID"):
+            os.environ.setdefault(name, str(key.get(name.lower(), "")))
         register_demo_cars(key["demo_token"])
         print(f"\n  Dashboard: http://127.0.0.1:{args.port}\n  Dừng: Ctrl+C\n", flush=True)
         uvicorn.run("app.main:app", host=host, port=args.port, log_level="warning")

@@ -25,6 +25,9 @@ function motion(state, fix) {
   return { ref, speed_kmh: Math.min(speed_kmh, 300), heading_deg };
 }
 
+// Vị trí cũ hơn mức này coi như mất GPS: gửi lại nó sẽ báo "đường ổn" cho chỗ đã đi qua
+const GPS_MAX_AGE_MS = 5000;
+
 if (typeof module !== "undefined") module.exports = { motion };
 
 if (typeof document !== "undefined") {
@@ -36,7 +39,7 @@ if (typeof document !== "undefined") {
   }
   $("device").textContent = "Mã điện thoại: " + id;
 
-  let watch = null, timer = null, state = null, latest = null, busy = false, shown = null, audio = null;
+  let watch = null, timer = null, state = null, latest = null, fixAt = 0, busy = false, shown = null, audio = null;
 
   function show(message, status, warning) {
     $("message").textContent = message;
@@ -60,11 +63,19 @@ if (typeof document !== "undefined") {
     const c = p.coords;
     const fix = { lat: c.latitude, lon: c.longitude, speed: c.speed, heading: c.heading, t: p.timestamp };
     state = motion(state, fix);
+    fixAt = Date.now();
     latest = { lat: fix.lat, lon: fix.lon, speed_kmh: state.speed_kmh, heading_deg: state.heading_deg };
   }
 
+  function gpsLost() {
+    if (Date.now() - fixAt <= GPS_MAX_AGE_MS) return false;
+    shown = null;      // có GPS lại mà vẫn còn điểm nguy hiểm thì kêu lại
+    show("Mất GPS", "Không có vị trí mới, cảnh báo đang tạm ngừng.");
+    return true;
+  }
+
   async function send() {
-    if (busy || !latest) return;
+    if (!latest || gpsLost() || busy) return;
     busy = true;
     try {
       const r = await fetch(`/api/drive/${id}/heartbeat`, {
@@ -73,7 +84,7 @@ if (typeof document !== "undefined") {
       });
       if (!r.ok) throw new Error(r.status);
       const { warning } = await r.json();
-      if (watch === null) return;
+      if (watch === null || gpsLost()) return;
       const speed = `Tốc độ ${Math.round(latest.speed_kmh)} km/h`;
       show(warning ? "⚠ " + warning.message : "Đường phía trước ổn", speed, warning);
       if (warning && warning.hazard_id !== shown) beep();

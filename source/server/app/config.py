@@ -20,6 +20,11 @@ AI_URL = env("AI_URL", "")                      # ví dụ https://serverless.ro
 AI_KEY = env("AI_KEY", "")
 AI_TIMEOUT_S = 5.0
 
+# Bot Telegram: để trống một trong hai thì không gửi
+TELEGRAM_TOKEN = env("TELEGRAM_TOKEN", "")
+TELEGRAM_CHAT_ID = env("TELEGRAM_CHAT_ID", "")
+TELEGRAM_API = env("TELEGRAM_API", "https://api.telegram.org")
+
 # Giá trị khởi đầu, chưa hiệu chỉnh bằng dữ liệu thật
 IMAGE_WEIGHT = 0.5      # hệ số ảnh trong công thức kết hợp
 VEHICLE_WEIGHT = 0.5    # mức tăng khi có thêm một xe khác báo
