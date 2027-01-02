@@ -1,6 +1,6 @@
 # Firmware RoadGuard: thử kết nối MQTT (việc 11)
 
-Bản này mới kiểm tra đường truyền giữa ESP32 và máy chủ, **chưa dùng cảm biến, GPS, camera, OLED**. Vị trí và vận tốc là **giả lập**. Board cần dùng: ESP32 DevKit (`esp32dev`), nút BOOT ở GPIO0, LED ở GPIO2.
+Bản này mới kiểm tra đường truyền giữa ESP32 và máy chủ, **chưa dùng cảm biến, GPS, camera, OLED**. Vị trí và vận tốc là **giả lập**. Board cần dùng: ESP32 DevKit (`esp32dev`), nút BOOT ở GPIO0, module LED ở GPIO4 (LED có sẵn trên board ở GPIO2 không nháy). Sơ đồ chân đầy đủ: `esp32/include/pins.h`.
 
 Hướng dẫn dưới đây làm từ đầu trên Windows, dùng PowerShell. Máy tính chạy máy chủ, ESP32 kết nối tới máy tính qua WiFi.
 
@@ -197,3 +197,59 @@ Nên thử thêm: tắt máy chủ (Ctrl+C) rồi chạy lại, board tự nối
 | Serial báo đã gửi nhưng dashboard không có gì mới | Xem cửa sổ máy chủ có `Bản tin sai định dạng` không. Nếu vừa xóa flash board (`-t erase`), số `EV...` đếm lại từ đầu và máy chủ bỏ qua số đã nhận |
 | Gõ `go` mà không có cảnh báo | Chưa đủ 30 giây sau khi báo, chưa nối MQTT, hoặc gõ tọa độ khác điểm đã báo |
 | `Cổng 1883 đang có chương trình khác dùng` | Tắt bản RoadGuard đang chạy hoặc dịch vụ MQTT khác (ví dụ Mosquitto) |
+
+# ESP32-CAM gửi ảnh theo sự kiện (việc 24)
+
+Bấm BOOT trên ESP32 thì ESP32 gửi `CAP,EVxxxx,...` cho ESP32-CAM, CAM gửi 1-3 ảnh chụp ngay trước đó lên đúng sự kiện. Cần làm xong mục 1-7 ở trên trước. Chỉ mới build, chưa chạy trên board.
+
+## 1. Nối dây
+
+| ESP32 DevKit | ESP32-CAM (AI-Thinker) |
+|---|---|
+| IO25 | IO13 |
+| IO26 | U0T (GPIO 1) |
+| GND | GND |
+
+CAM cần nguồn 5 V từ 2 A. Cắm thẻ microSD (FAT32). Camera, thẻ và UART chạy cùng lúc **chưa được thử trên mạch thật**.
+
+## 2. Token và `secrets.h`
+
+Máy chủ đang chạy, mở cửa sổ khác trong `source\server`:
+
+```powershell
+.venv\Scripts\python -m app.add_device RG01
+```
+
+Token chỉ hiện một lần (cấp lại thì token cũ hết hiệu lực). Chép `source\firmware\esp32_cam\include\secrets.example.h` thành `secrets.h` cùng thư mục, điền WiFi, `SERVER_URL` (`http://<IP máy tính>:8000`), `DEVICE_ID`, `DEVICE_TOKEN`.
+
+## 3. Nạp
+
+Nạp cả hai board, vì ESP32 cũng đổi:
+
+```powershell
+& $pio run -d source\firmware\esp32 -t upload
+```
+
+Cắm ESP32-CAM vào đế ESP32-CAM-MB:
+
+```powershell
+& $pio run -d source\firmware\esp32_cam -t upload
+```
+
+```powershell
+& $pio device monitor -d source\firmware\esp32_cam
+```
+
+## 4. Bốn bước kiểm tra
+
+1. **Khởi động:** monitor CAM in `READY` và `# WiFi: đã nối`. Dòng `# camera lỗi` hoặc `# không có thẻ nhớ` thì gửi lại cho nhóm.
+2. **Đúng sự kiện:** vẫy tay trước camera, bấm BOOT trên ESP32. CAM in `# EV0001: 2 ảnh, mã 202` rồi `OK,EV0001`; ESP32 in `CAM: OK,EV0001`; `source\server\data\images` có ảnh mới, và ảnh đúng là cảnh lúc bấm.
+3. **Gửi lỗi thì lưu thẻ:** nạp CAM với `DEVICE_TOKEN` sai, bấm BOOT: CAM in `mã 401` ba lần rồi `FAIL`. Sửa token, nạp lại: trong khoảng 10 giây CAM gửi lại và in `OK` cho sự kiện đó.
+4. **Không có CAM:** rút dây UART, bấm BOOT: sự kiện vẫn lên dashboard như cũ.
+
+Lưu ý:
+
+- Đế MB dùng chung đường U0T với dây về ESP32, nên khi cắm đế và nối ESP32 cùng lúc, ESP32 vẫn đọc được `OK`, `FAIL`.
+- ESP32 chưa gửi lại sự kiện khi mất MQTT (việc 27), nên lúc mất mạng hiện không có `CAP`.
+- Nếu xóa flash ESP32 (`-t erase`), số `EV` đếm lại: xóa thư mục `queue` trên thẻ, không thì ảnh cũ có thể gắn vào sự kiện mới cùng số.
+- Bấm nút là giả lập va chạm. Khi có TinyML (việc sau), thay độ trễ chống dội bằng độ trễ đỉnh gia tốc.

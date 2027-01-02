@@ -13,3 +13,4 @@ constexpr uint32_t STATUS_REPEAT_MS = 30000;
 constexpr uint32_t BEAT_MOVING_MS = 1000;     // nhịp tim khi xe chạy
 constexpr uint32_t BEAT_IDLE_MS = 10000;      // nhịp tim khi đứng yên
 constexpr uint32_t BUTTON_DEBOUNCE_MS = 50;   // chống dội nút
+constexpr float CAM_DISTANCE_M = 3.0f;        // camera nhìn đường cách xe: xe máy 3, ô tô 7

@@ -10,6 +10,7 @@
 #include <time.h>
 
 #include "alert_set.h"
+#include "cam_link.h"
 #include "config.h"
 #include "mqtt_link.h"
 #include "pins.h"
@@ -119,6 +120,10 @@ void sendEvent() {
     doc["impact_time"] = impact;
     char payload[256];
     serializeJson(doc, payload);
+
+    // Báo camera trước khi gửi MQTT: khoảng ảnh tính ngược từ lúc CAM nhận lệnh.
+    // Thử bằng nút: coi lúc nhấn là va chạm, đã trôi qua đúng thời gian chống dội
+    camCapture(eventId, capWindow(BUTTON_DEBOUNCE_MS, CAM_DISTANCE_M, speedKmh));
 
     if (mqttPublish("event", payload, 1)) {
         Serial.printf("Đã gửi sự kiện %s tại %.6f %.6f\n", eventId, lat, lon);
@@ -243,6 +248,7 @@ void setup() {
     pinMode(PIN_BUTTON, INPUT_PULLUP);
     pinMode(PIN_LED, OUTPUT);
     prefs.begin("roadguard", false);
+    camBegin();
     alertQueue = xQueueCreate(4, sizeof(AlertMsg));
     mqttBegin(onAlert);
     configTime(0, 0, "pool.ntp.org", "time.google.com");  // UTC, tự đồng bộ khi có mạng
@@ -251,6 +257,7 @@ void setup() {
 void loop() {
     mqttLoop();
     handleAlerts();
+    camLoop();
     handleSerial();
     handleButton();
     updateSim();
