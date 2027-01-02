@@ -2,6 +2,7 @@
 
     python prepare_public.py                   # ghi vào data/processed/images_yolo/
     python prepare_public.py --empty-ratio 2   # giữ nhiều ảnh không có ổ gà hơn trong tập train
+    python prepare_public.py --rdd-min-side 0  # giữ cả ảnh RDD có khung ổ gà rất nhỏ
 
 Ảnh ra CHƯA che biển số và khuôn mặt, không tải lên Roboflow khi chưa che.
 """
@@ -12,10 +13,11 @@ import json
 import re
 import shutil
 import sys
+import time
 import xml.etree.ElementTree as ET
 from collections import Counter
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -25,6 +27,9 @@ DATA = Path(__file__).resolve().parents[1] / "data"
 SETS = ["train", "val", "test"]
 VAL, TEST = 0.15, 0.15
 MIN_SIDE_PX = 2  # khung mỏng hơn là lỗi gán nhãn
+RDD_MIN_SIDE_PX = 24  # khung RDD nhỏ hơn phần lớn là vết bong nông, mẻ nhỏ
+SERIES_SIZE = (720, 720)  # loạt ảnh đường đất giống nhau trong Annotated Potholes
+UNTIMED_DAY = date(2025, 3, 16)  # ảnh nắp cống không ghi giờ chụp cùng những đoạn phố với buổi này
 SAME_SCENE_GAP = timedelta(seconds=120)
 SAME_SCENE_BITS = 50  # trên 256 bit của image_hash
 
@@ -108,22 +113,30 @@ def taken_at(name: str) -> datetime | None:
     return datetime(*map(int, match.groups())) if match else None
 
 
-def scene_groups(names: list[str], hashes: list[np.ndarray]) -> np.ndarray:
-    """Số nhóm của từng ảnh, `names` đã xếp theo thứ tự chụp.
+def train_only(name: str) -> bool:
+    """Ảnh nắp cống không ghi giờ, và buổi chụp cùng đoạn phố với chúng."""
+    taken = taken_at(name)
+    return taken is None or taken.date() == UNTIMED_DAY
+
+
+def scene_groups(times: list[datetime], hashes: list[np.ndarray]) -> np.ndarray:
+    """Số nhóm của từng ảnh, `times` phải tăng dần.
 
     Chỉ tách nhóm khi chắc là sang cảnh khác: cách nhau lâu và ảnh cũng khác hẳn.
-    Ảnh không ghi giờ thì nằm chung nhóm với ảnh không ghi giờ liền trước.
+    Sau đó gộp các nhóm có ảnh gần giống nhau, vì có đoạn video được cắt ảnh hai lần cách nhau vài phút.
     """
+    if times != sorted(times):
+        raise ValueError("ảnh phải xếp theo giờ chụp")
     groups = [0]
-    for i in range(1, len(names)):
-        before, now = taken_at(names[i - 1]), taken_at(names[i])
-        if before and now:
-            far = not timedelta(0) <= now - before <= SAME_SCENE_GAP
-            new = far and int((hashes[i] != hashes[i - 1]).sum()) > SAME_SCENE_BITS
-        else:
-            new = (before is None) != (now is None)
-        groups.append(groups[-1] + new)
-    return np.array(groups)
+    for i in range(1, len(times)):
+        far = times[i] - times[i - 1] > SAME_SCENE_GAP
+        groups.append(groups[-1] + (far and int((hashes[i] != hashes[i - 1]).sum()) > SAME_SCENE_BITS))
+    result, codes = np.array(groups), np.array(hashes)
+    for i, code in enumerate(codes):
+        similar = (codes != code).sum(axis=1) <= SAME_SCENE_BITS
+        for group in np.unique(result[similar]):
+            result[result == group] = result[i]
+    return np.unique(result, return_inverse=True)[1]
 
 
 def split_groups(groups: np.ndarray, positive: np.ndarray, seed: int = 0) -> np.ndarray:
@@ -138,28 +151,40 @@ def split_groups(groups: np.ndarray, positive: np.ndarray, seed: int = 0) -> np.
 
 
 def load_potholes(raw: Path) -> list[Sample]:
-    """Ảnh rời từ nhiều nguồn: giữ tập test của tác giả, lấy thêm val từ phần train."""
+    """Loạt ảnh 720x720 vào train. Còn lại giữ tập test của tác giả, lấy thêm val từ phần train."""
     folder = raw / "potholes"
     plan = json.loads((folder / "splits.json").read_text(encoding="utf-8"))
-    order = np.random.default_rng(0).permutation(sorted(plan["train"]))
-    val = set(order[: round(VAL * (len(plan["train"]) + len(plan["test"])))].tolist())
+    labels = {name: folder / "annotated-images" / name for name in sorted(plan["train"] + plan["test"])}
+    sizes = {name: image_size(label.with_suffix(".jpg")) for name, label in labels.items()}
+    single = [name for name in labels if sizes[name] != SERIES_SIZE]
+    test = set(plan["test"]).intersection(single)
+    order = np.random.default_rng(0).permutation([name for name in single if name not in test])
+    val = set(order[: round(VAL * len(single))].tolist())
     samples = []
-    for name in sorted(plan["train"] + plan["test"]):
-        label = folder / "annotated-images" / name
-        image = label.with_suffix(".jpg")
-        split = "test" if name in plan["test"] else "val" if name in val else "train"
-        boxes = read_voc(label, "pothole", image_size(image))
-        samples.append(Sample("potholes", image, boxes, split=split))
+    for name, label in labels.items():
+        split = "test" if name in test else "val" if name in val else "train"
+        boxes = read_voc(label, "pothole", sizes[name])
+        samples.append(Sample("potholes", label.with_suffix(".jpg"), boxes, split=split))
     return samples
 
 
-def load_rdd(raw: Path) -> list[Sample]:
-    """Cả bộ vào train: cùng một chỗ đường nằm ở nhiều số thứ tự xa nhau nên không tách sạch được."""
+def has_small_box(boxes: list[Box], size: tuple[int, int], min_side: float) -> bool:
+    return any(min((x2 - x1) * size[0], (y2 - y1) * size[1]) < min_side for x1, y1, x2, y2 in boxes)
+
+
+def load_rdd(raw: Path, min_side: float = RDD_MIN_SIDE_PX) -> list[Sample]:
+    """Cả bộ vào train: cùng một chỗ đường nằm ở nhiều số thứ tự xa nhau nên không tách sạch được.
+
+    Ảnh có khung nhỏ thì bỏ cả ảnh. Chỉ bỏ khung thì chỗ hư còn lại sẽ thành nền.
+    """
     folder = raw / "rdd2022_china_motorbike/data/China_MotorBike/train"
-    return [
-        Sample("rdd", image, read_voc(folder / f"annotations/xmls/{image.stem}.xml", "D40", image_size(image)))
-        for image in sorted((folder / "images").glob("*.jpg"))
-    ]
+    samples = []
+    for image in sorted((folder / "images").glob("*.jpg")):
+        size = image_size(image)
+        boxes = read_voc(folder / f"annotations/xmls/{image.stem}.xml", "D40", size)
+        if not has_small_box(boxes, size, min_side):
+            samples.append(Sample("rdd", image, boxes))
+    return samples
 
 
 def load_manholes(raw: Path) -> list[Sample]:
@@ -173,18 +198,13 @@ def load_manholes(raw: Path) -> list[Sample]:
         samples.append(
             Sample("manholes", image, read_corners(text, 0, size), bool(read_corners(text, 2, size)))
         )
-    groups = scene_groups([image.name for image in images], [image_hash(image) for image in images])
-    splits = split_groups(groups, np.array([bool(sample.boxes) for sample in samples]))
-    for sample, split in zip(samples, splits):
+    timed = [(taken, s) for s in samples if (taken := taken_at(s.image.name)) and not train_only(s.image.name)]
+    timed.sort(key=lambda pair: pair[0])  # tên file có nhiều kiểu, xếp theo tên không ra thứ tự chụp
+    groups = scene_groups([taken for taken, _ in timed], [image_hash(s.image) for _, s in timed])
+    splits = split_groups(groups, np.array([bool(s.boxes) for _, s in timed]))
+    for (_, sample), split in zip(timed, splits):
         sample.split = str(split)
     return samples
-
-
-LOADERS = {
-    "potholes": load_potholes,
-    "rdd2022_china_motorbike": load_rdd,
-    "potholes_cracks_manholes": load_manholes,
-}
 
 
 def limit_empty(samples: list[Sample], ratio: float, seed: int = 0) -> list[Sample]:
@@ -205,6 +225,18 @@ def yolo_text(boxes: list[Box]) -> str:
     )
 
 
+def rename(source: Path, target: Path, tries: int = 10) -> None:
+    """Đổi tên thư mục. Trên Windows, chương trình khác có thể đang giữ nó trong chốc lát."""
+    for left in reversed(range(tries)):
+        try:
+            source.replace(target)
+            return
+        except PermissionError:
+            if not left:
+                raise
+            time.sleep(0.5)
+
+
 def write(samples: list[Sample], out: Path) -> None:
     """Ghi vào thư mục tạm rồi mới đổi tên, để không lẫn với kết quả lần trước."""
     part = out.with_name(out.name + ".part")
@@ -222,7 +254,7 @@ def write(samples: list[Sample], out: Path) -> None:
     )
     if out.exists():
         shutil.rmtree(out)
-    part.replace(out)
+    rename(part, out)
 
 
 def main() -> None:
@@ -233,12 +265,18 @@ def main() -> None:
         "--empty-ratio", type=float, default=1.0,
         help="số ảnh không có ổ gà cho mỗi ảnh có ổ gà trong train (mặc định 1)",
     )
+    parser.add_argument(
+        "--rdd-min-side", type=float, default=RDD_MIN_SIDE_PX,
+        help=f"bỏ ảnh RDD có khung ổ gà cạnh ngắn dưới số px này (mặc định {RDD_MIN_SIDE_PX}, 0 là giữ hết)",
+    )
     args = parser.parse_args()
 
-    missing = [name for name in LOADERS if not (DATA / "raw" / name).exists()]
+    folders = ("potholes", "rdd2022_china_motorbike", "potholes_cracks_manholes")
+    missing = [name for name in folders if not (DATA / "raw" / name).exists()]
     if missing:
         parser.exit(1, f"Thiếu dữ liệu: {', '.join(missing)}. Chạy data/download_public.py trước.\n")
-    samples = [sample for load in LOADERS.values() for sample in load(DATA / "raw")]
+    raw = DATA / "raw"
+    samples = load_potholes(raw) + load_rdd(raw, args.rdd_min_side) + load_manholes(raw)
     samples = limit_empty(samples, args.empty_ratio)
 
     count = Counter((s.split, s.source, bool(s.boxes)) for s in samples)
